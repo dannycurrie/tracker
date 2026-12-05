@@ -1,6 +1,6 @@
 # PRD: Pomodoro metric
 
-**Status**: Implemented on `010-pomodoro-metric`, 2026-12-05. Enum migration not yet run on Supabase.
+**Status**: Shipped 2026-12-05 in #14. Enum migration run on Supabase.
 **Terms**: see `GLOSSARY.md`: *session* and *pomodoro*.
 **Decisions**: `docs/adr/0001-pomodoro-entries-store-count.md`
 **Date**: 2026-12-05
