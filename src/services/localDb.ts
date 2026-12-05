@@ -19,11 +19,12 @@ function daysAgo(d: number): string {
 
 function buildSeedMetrics(): Metric[] {
   return [
-    { id: 'mock-1', name: 'Cups of coffee', type: 'cumulative', timeframe: 'weekly',  source: 'user', display_order: 0, created_at: hoursAgo(72), checklist_items: null },
-    { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null },
-    { id: 'mock-3', name: 'Sleep quality',   type: 'average',     timeframe: 'monthly', source: 'user', display_order: 2, created_at: hoursAgo(72), checklist_items: null },
-    { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'] },
-    { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null },
+    { id: 'mock-1', name: 'Cups of coffee', type: 'cumulative', timeframe: 'weekly',  source: 'user', display_order: 0, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-3', name: 'Sleep quality',   type: 'average',     timeframe: 'monthly', source: 'user', display_order: 2, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'], status: 'active' },
+    { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-6', name: 'Old habit',       type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 5, created_at: hoursAgo(72), checklist_items: null, status: 'inactive' }, // hidden
   ];
 }
 
@@ -105,6 +106,7 @@ export const localDb = {
       display_order: nextOrder,
       created_at: new Date().toISOString(),
       checklist_items: checklistItems ?? null,
+      status: 'active',
     };
     writeMetrics([...metrics, metric]);
     return metric;

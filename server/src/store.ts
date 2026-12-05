@@ -33,7 +33,7 @@ export function createSupabaseStore(config: Config): MetricsStore {
     async listMetrics({ createdBefore }) {
       const { data, error } = await supabase
         .from('metrics')
-        .select('id, name, type, timeframe, source, display_order, created_at, checklist_items')
+        .select('id, name, type, timeframe, source, display_order, created_at, checklist_items, status')
         .lt('created_at', createdBefore.toISOString())
         .order('display_order', { ascending: true });
 

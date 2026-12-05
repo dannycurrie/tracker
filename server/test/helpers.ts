@@ -22,6 +22,7 @@ export function metricRow(overrides: Partial<MetricRow> = {}): MetricRow {
     display_order: 0,
     created_at: '2026-05-03T17:43:07.290353+00:00',
     checklist_items: null,
+    status: 'active',
     ...overrides,
   };
 }

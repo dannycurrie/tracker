@@ -8,6 +8,10 @@ A personal habit tracker. The user defines metrics and logs against them, and ea
 A thing the user tracks, with a type that decides how entries are made and rolled up, and a timeframe.
 _Avoid_: Habit, goal
 
+**Inactive metric**:
+A metric the user has stopped tracking. It's hidden from the app, but its entries are kept.
+_Avoid_: Archived, deleted, hidden
+
 **Period**:
 One week (Monday to Monday) or one month (1st to 1st) in the user's timezone, matching the metric's timeframe.
 _Avoid_: Window, interval

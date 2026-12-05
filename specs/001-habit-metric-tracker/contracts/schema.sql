@@ -16,6 +16,7 @@ CREATE TYPE metric_type AS ENUM ('cumulative', 'timed', 'average', 'checklist', 
 -- 010: 'pomodoro' added with: ALTER TYPE metric_type ADD VALUE 'pomodoro';
 CREATE TYPE metric_timeframe AS ENUM ('weekly', 'monthly');
 CREATE TYPE metric_source AS ENUM ('user', 'apple_health');
+CREATE TYPE metric_status AS ENUM ('active', 'inactive'); -- 011
 
 -- ============================================================
 -- Tables
@@ -29,7 +30,8 @@ CREATE TABLE metrics (
   display_order   INTEGER          NOT NULL DEFAULT 0,
   created_at      TIMESTAMPTZ      NOT NULL DEFAULT now(),
   source          metric_source    DEFAULT 'user',
-  checklist_items JSONB            -- 007: ordered item labels; null unless type = 'checklist'
+  checklist_items JSONB,           -- 007: ordered item labels; null unless type = 'checklist'
+  status          metric_status    NOT NULL DEFAULT 'active' -- 011: inactive metrics are hidden in the app; set in the DB only
 );
 
 CREATE TABLE log_entries (
