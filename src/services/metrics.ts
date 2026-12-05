@@ -5,23 +5,28 @@ import { offlineCache } from './offlineCache';
 import { isLocalMode } from '../config/mode';
 import { Metric, MetricType, MetricTimeframe, MetricSource } from '../types';
 
+// Inactive metrics are hidden from the app: dashboard, log and checklist
+// screens, and Apple Health sync. Status is only set in the DB, not in the UI.
+// A missing status (rows cached before the column existed) counts as active.
+const isActive = (m: Metric) => m.status !== 'inactive';
+
 export async function fetchUserMetrics(): Promise<Metric[]> {
-  if (isLocalMode) return localDb.fetchMetrics();
+  if (isLocalMode) return localDb.fetchMetrics().filter(isActive);
 
   const net = await NetInfo.fetch();
   if (!net.isConnected) {
-    return offlineCache.getMetrics() ?? [];
+    return (offlineCache.getMetrics() ?? []).filter(isActive);
   }
 
   const { data, error } = await supabase!
     .from('metrics')
-    .select('id, name, type, timeframe, source, display_order, created_at, checklist_items')
+    .select('id, name, type, timeframe, source, display_order, created_at, checklist_items, status')
     .order('display_order', { ascending: true });
 
   if (error) throw error;
   const metrics = (data as Metric[]) ?? [];
   offlineCache.setMetrics(metrics);
-  return metrics;
+  return metrics.filter(isActive);
 }
 
 export async function createMetric(

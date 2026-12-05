@@ -1,6 +1,7 @@
 export type MetricType = 'cumulative' | 'timed' | 'average' | 'checklist' | 'pomodoro';
 export type MetricTimeframe = 'weekly' | 'monthly';
 export type MetricSource = 'user' | 'apple_health';
+export type MetricStatus = 'active' | 'inactive';
 
 export interface Metric {
   id: string;
@@ -11,6 +12,7 @@ export interface Metric {
   display_order: number;
   created_at: string;
   checklist_items: string[] | null;
+  status: MetricStatus;
 }
 
 export interface LogEntry {
