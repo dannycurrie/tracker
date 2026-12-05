@@ -23,6 +23,7 @@ function buildSeedMetrics(): Metric[] {
     { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null },
     { id: 'mock-3', name: 'Sleep quality',   type: 'average',     timeframe: 'monthly', source: 'user', display_order: 2, created_at: hoursAgo(72), checklist_items: null },
     { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'] },
+    { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null },
   ];
 }
 
@@ -37,6 +38,9 @@ function buildSeedEntries(): LogEntry[] {
     // Reading — two sessions (15 min + 10 min = 25 min)
     { id: 'mock-log-4', metric_id: 'mock-2', value: 15, logged_at: hoursAgo(5), session_start_at: hoursAgo(5.25), created_at: now },
     { id: 'mock-log-5', metric_id: 'mock-2', value: 10, logged_at: hoursAgo(2), session_start_at: hoursAgo(2.17), created_at: now },
+    // Deep work — two sessions: 58 min (2 pomodoros) + 32 min (1 pomodoro) = 3 pomodoros
+    { id: 'mock-log-9',  metric_id: 'mock-5', value: 2, logged_at: hoursAgo(4), session_start_at: new Date(Date.now() - 4 * 3_600_000 - 58 * 60_000).toISOString(), created_at: now },
+    { id: 'mock-log-10', metric_id: 'mock-5', value: 1, logged_at: hoursAgo(1), session_start_at: new Date(Date.now() - 3_600_000 - 32 * 60_000).toISOString(), created_at: now },
     // Sleep quality — ratings 3, 4, 5 → avg 4.0
     { id: 'mock-log-6', metric_id: 'mock-3', value: 3, logged_at: hoursAgo(6), session_start_at: null, created_at: now },
     { id: 'mock-log-7', metric_id: 'mock-3', value: 4, logged_at: hoursAgo(3), session_start_at: null, created_at: now },
@@ -47,6 +51,7 @@ function buildSeedEntries(): LogEntry[] {
     { id: 'mock-prev-2', metric_id: 'mock-1', value: 1, logged_at: daysAgo(11), session_start_at: null, created_at: now },
     { id: 'mock-prev-3', metric_id: 'mock-1', value: 1, logged_at: daysAgo(12), session_start_at: null, created_at: now },
     { id: 'mock-prev-4', metric_id: 'mock-2', value: 20, logged_at: daysAgo(10), session_start_at: daysAgo(10), created_at: now },
+    { id: 'mock-prev-7', metric_id: 'mock-5', value: 4, logged_at: daysAgo(10), session_start_at: new Date(Date.now() - 10 * 86_400_000 - 105 * 60_000).toISOString(), created_at: now },
     // Monthly metric: daysAgo(35-36) always lands in the previous calendar month
     { id: 'mock-prev-5', metric_id: 'mock-3', value: 7, logged_at: daysAgo(35), session_start_at: null, created_at: now },
     { id: 'mock-prev-6', metric_id: 'mock-3', value: 8, logged_at: daysAgo(36), session_start_at: null, created_at: now },

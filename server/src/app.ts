@@ -69,6 +69,11 @@ export function createApp({ config, makeStore, log = stdoutSink }: AppDeps): Exp
   return app;
 }
 
+const UNITS: Partial<Record<MetricRow['type'], string>> = {
+  timed: 'minutes',
+  pomodoro: 'pomodoros',
+};
+
 function toMetricResponse(metric: MetricRow, periods: PeriodSummary[]) {
   return {
     id: metric.id,
@@ -76,7 +81,7 @@ function toMetricResponse(metric: MetricRow, periods: PeriodSummary[]) {
     type: metric.type,
     timeframe: metric.timeframe,
     source: metric.source,
-    unit: metric.type === 'timed' ? 'minutes' : null,
+    unit: UNITS[metric.type] ?? null,
     periods,
   };
 }

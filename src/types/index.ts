@@ -1,4 +1,4 @@
-export type MetricType = 'cumulative' | 'timed' | 'average' | 'checklist';
+export type MetricType = 'cumulative' | 'timed' | 'average' | 'checklist' | 'pomodoro';
 export type MetricTimeframe = 'weekly' | 'monthly';
 export type MetricSource = 'user' | 'apple_health';
 

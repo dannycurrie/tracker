@@ -77,6 +77,7 @@ describe('response', () => {
       metricRow({ id: 'b', name: 'Steps', type: 'cumulative', timeframe: 'monthly', source: 'apple_health', display_order: 1 }),
       metricRow({ id: 'c', name: 'Mood', type: 'average', display_order: 2 }),
       metricRow({ id: 'd', name: 'Routine', type: 'checklist', display_order: 3, checklist_items: ['Stretch'] }),
+      metricRow({ id: 'e', name: 'Deep work', type: 'pomodoro', display_order: 4 }),
     ]);
     const res = await request(buildApp({ store }).app).get(WINDOW).set(auth);
 
@@ -91,6 +92,7 @@ describe('response', () => {
         { id: 'b', name: 'Steps', type: 'cumulative', timeframe: 'monthly', source: 'apple_health', unit: null, periods: expect.any(Array) },
         { id: 'c', name: 'Mood', type: 'average', timeframe: 'weekly', source: 'user', unit: null, periods: expect.any(Array) },
         { id: 'd', name: 'Routine', type: 'checklist', timeframe: 'weekly', source: 'user', unit: null, periods: expect.any(Array) },
+        { id: 'e', name: 'Deep work', type: 'pomodoro', timeframe: 'weekly', source: 'user', unit: 'pomodoros', periods: expect.any(Array) },
       ],
     });
     expect(calls).toEqual([{ createdBefore: new Date('2026-10-24T00:00:00Z') }]);
