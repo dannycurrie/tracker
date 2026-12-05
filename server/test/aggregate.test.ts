@@ -28,6 +28,16 @@ describe('summarisePeriods', () => {
     ]);
   });
 
+  it('sums pomodoro counts like any other summed type', () => {
+    const m = metricRow({ id: 'm', type: 'pomodoro' });
+    const periods = summarise(m, [
+      entry('m', '2026-10-15T08:00:00Z', 2),
+      entry('m', '2026-10-16T08:00:00Z', 1),
+      entry('m', '2026-10-20T08:00:00Z', 3),
+    ]);
+    expect(periods.map((p) => [p.entryCount, p.value])).toEqual([[2, 3], [1, 3]]);
+  });
+
   it('returns 0 for a sum with no entries', () => {
     const periods = summarise(metricRow({ id: 'm', type: 'cumulative' }), []);
     expect(periods.map((p) => [p.entryCount, p.value])).toEqual([[0, 0], [0, 0]]);

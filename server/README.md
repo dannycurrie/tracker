@@ -35,13 +35,14 @@ Every metric created before `to`, in `display_order`. Each metric has a `periods
 | `timed` | Sum in minutes (0 if there are none); `unit: "minutes"` | |
 | `average` | Mean to 1 decimal place, or `null` if there are no entries | |
 | `checklist` | Number of checked items | `total`, `items: [{ label, checked }]` |
+| `pomodoro` | Sum of complete pomodoros (0 if there are none); `unit: "pomodoros"` | |
 
 ### Granularity
 
 `granularity` is optional and is echoed in the response's top-level `granularity` field.
 
 - `period` (the default): each metric is bucketed by its own timeframe, as above.
-- `day`: `cumulative`, `timed` and `average` metrics get one bucket per calendar day in `USER_TZ`, from local midnight to the next local midnight. The clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25. Buckets have the same shape and rules as periods.
+- `day`: `cumulative`, `timed`, `average` and `pomodoro` metrics get one bucket per calendar day in `USER_TZ`, from local midnight to the next local midnight. The clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25. Buckets have the same shape and rules as periods.
 - **Checklists ignore it** and always use their own timeframe, because ticks are keyed to the period start.
 
 Over a whole week, day buckets add up to the weekly bucket for sums. For averages, weight each day's mean by its `entryCount`.

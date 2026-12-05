@@ -8,6 +8,7 @@ import { TimerControl } from '../TimerControl/TimerControl';
 import { AverageInput } from '../AverageInput/AverageInput';
 import { insertLogEntry } from '../../services/logEntries';
 import { formatPeriodLabel } from '../../utils/periods';
+import { formatPomodoros } from '../../utils/pomodoro';
 import * as Crypto from 'expo-crypto';
 
 interface MetricCardProps {
@@ -38,6 +39,7 @@ export function MetricCard({ metric }: MetricCardProps) {
     if (prevValue === null) return null;
     const ref = metric.timeframe === 'weekly' ? 'last week' : 'last month';
     if (metric.type === 'timed') return `${prevValue} min ${ref}`;
+    if (metric.type === 'pomodoro') return `${formatPomodoros(prevValue)} ${ref}`;
     if (metric.type === 'average') return `Avg ${prevValue.toFixed(1)} ${ref}`;
     return `${prevValue.toFixed(0)} ${ref}`;
   })();
@@ -47,6 +49,7 @@ export function MetricCard({ metric }: MetricCardProps) {
       return checklistState.isLoading ? '…' : `${checklistState.checkedCount}/${checklistState.totalCount}`;
     }
     if (isLoading) return '…';
+    if (metric.type === 'pomodoro') return formatPomodoros(value ?? 0);
     if (value === null) return metric.type === 'average' ? '—' : '0';
     if (metric.type === 'timed') return `${value} min`;
     if (metric.type === 'average') return value.toFixed(1);
@@ -81,7 +84,7 @@ export function MetricCard({ metric }: MetricCardProps) {
         </TouchableOpacity>
       )}
 
-      {metric.type === 'timed' && <TimerControl metric={metric} />}
+      {(metric.type === 'timed' || metric.type === 'pomodoro') && <TimerControl metric={metric} />}
 
       {metric.type === 'average' && <AverageInput metric={metric} />}
     </View>

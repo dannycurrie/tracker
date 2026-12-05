@@ -12,7 +12,8 @@
 -- Types
 -- ============================================================
 
-CREATE TYPE metric_type AS ENUM ('cumulative', 'timed', 'average', 'checklist');
+CREATE TYPE metric_type AS ENUM ('cumulative', 'timed', 'average', 'checklist', 'pomodoro');
+-- 010: 'pomodoro' added with: ALTER TYPE metric_type ADD VALUE 'pomodoro';
 CREATE TYPE metric_timeframe AS ENUM ('weekly', 'monthly');
 CREATE TYPE metric_source AS ENUM ('user', 'apple_health');
 

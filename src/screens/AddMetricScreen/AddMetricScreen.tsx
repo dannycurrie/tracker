@@ -21,6 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AddMetric'>;
 const TYPE_OPTIONS: { label: string; value: MetricType }[] = [
   { label: 'Count', value: 'cumulative' },
   { label: 'Timed', value: 'timed' },
+  { label: 'Pomodoro', value: 'pomodoro' },
   { label: 'Average', value: 'average' },
   { label: 'Checklist', value: 'checklist' },
 ];
@@ -146,6 +147,7 @@ export function AddMetricScreen({ navigation }: Props) {
           <Text style={styles.typeHintText}>
             {type === 'cumulative' && 'Tap to add 1 each time you do the activity.'}
             {type === 'timed' && 'Start and stop a timer for each session; total minutes are tracked.'}
+            {type === 'pomodoro' && "Start a timer and stop it when you're done. Each complete 25 minutes counts as one pomodoro."}
             {type === 'average' && 'Rate each instance 1–5; your average for the period is shown.'}
             {type === 'checklist' && 'Define items to check off each period — tracked as X/N progress.'}
           </Text>

@@ -129,7 +129,7 @@ The body is always `{ "error": { "code": string, "message": string } }`. Supabas
 Added in ticket 05 for `week-review`, which counts the days a habit was logged.
 
 - `granularity=period` (the default) gives the period buckets described above. Without the parameter, responses are the same as before apart from the new top-level `granularity` field.
-- `granularity=day` gives `cumulative`, `timed` and `average` metrics one bucket per **calendar day in `USER_TZ`**, from local midnight to the next local midnight. DST days are whole local days: the clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25 hours. Day buckets follow the same rules as periods: whole-day values, `partial`, `entryCount`, the `created_at` cutoff, and the same value per type.
+- `granularity=day` gives `cumulative`, `timed`, `average` and `pomodoro` metrics one bucket per **calendar day in `USER_TZ`**, from local midnight to the next local midnight. DST days are whole local days: the clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25 hours. Day buckets follow the same rules as periods: whole-day values, `partial`, `entryCount`, the `created_at` cutoff, and the same value per type.
 - **Checklists ignore it.** Ticks are keyed to the start of the metric's own period, so a checklist can't be split by day. Checklist metrics return their own timeframe buckets at either granularity.
 - The response echoes the granularity it applied in a top-level `granularity` field, so a caller can tell an older server that ignores the parameter.
 - For any whole week, the day buckets' `value` and `entryCount` add up to the week's period bucket for `cumulative` and `timed` metrics. Daily averages don't add up that way, so weight them by `entryCount`.
@@ -142,6 +142,7 @@ Added in ticket 05 for `week-review`, which counts the days a habit was logged.
 | `timed` | Sum of entry values, or `0` with no entries | `"minutes"` |
 | `average` | `computeMean` (rounded to 1 decimal place), or `null` with no entries | `null` |
 | `checklist` | Number of checked items. The period also carries `total` and `items[]`. | `null` |
+| `pomodoro` | Sum of entry values (each entry is a count of complete pomodoros; see PRD 010), or `0` with no entries | `"pomodoros"` |
 
 An item counts as checked when a log entry exists whose `id` equals `stableChecklistItemId(metricId, itemIndex, periodStart)`. Here `periodStart` is the start of the period in `USER_TZ`. The match has to be exact, or every checklist comes back 0/N.
 

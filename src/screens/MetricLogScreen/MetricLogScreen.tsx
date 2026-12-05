@@ -17,13 +17,29 @@ import { usePeriodLogEntries } from '../../hooks/usePeriodLogEntries';
 import { deleteLogEntry } from '../../services/logEntries';
 import { formatPeriodLabel } from '../../utils/periods';
 import { LogEntry, MetricType } from '../../types';
+import { formatPomodoros } from '../../utils/pomodoro';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MetricLog'>;
 
 function formatValue(value: number, type: MetricType): string {
   if (type === 'timed') return `${value} min`;
+  if (type === 'pomodoro') return formatPomodoros(value);
   if (type === 'average') return value.toFixed(1);
   return value.toFixed(0);
+}
+
+/** Whole minutes between a session's start and the entry's stop time. */
+function sessionMinutes(entry: LogEntry): number | null {
+  if (!entry.session_start_at) return null;
+  const ms = new Date(entry.logged_at).getTime() - new Date(entry.session_start_at).getTime();
+  return Number.isFinite(ms) && ms >= 0 ? Math.floor(ms / 60_000) : null;
+}
+
+function formatEntry(entry: LogEntry, type: MetricType): string {
+  const text = formatValue(entry.value, type);
+  if (type !== 'pomodoro') return text;
+  const minutes = sessionMinutes(entry);
+  return minutes === null ? text : `${text} · ${minutes} min`;
 }
 
 function formatDateTime(iso: string): string {
@@ -59,7 +75,7 @@ export function MetricLogScreen({ route, navigation }: Props) {
   const renderEntry = ({ item }: { item: LogEntry }) => (
     <View style={styles.row}>
       <View style={styles.rowContent}>
-        <Text style={styles.rowValue}>{formatValue(item.value, metric.type)}</Text>
+        <Text style={styles.rowValue}>{formatEntry(item, metric.type)}</Text>
         <Text style={styles.rowTime}>{formatDateTime(item.logged_at)}</Text>
         {item.session_start_at && (
           <Text style={styles.rowSession}>
