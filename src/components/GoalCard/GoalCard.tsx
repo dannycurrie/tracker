@@ -1,18 +1,26 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { LayoutChangeEvent, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { PlanGoal } from '../../utils/planGoals';
 import { MetricProgress } from './MetricProgress';
 
 interface GoalCardProps {
   planGoal: PlanGoal;
+  isHighlighted: boolean;
   onPress: () => void;
+  onLayout: (event: LayoutChangeEvent) => void;
 }
 
-export function GoalCard({ planGoal: { goal, metrics }, onPress }: GoalCardProps) {
+export function GoalCard({
+  planGoal: { goal, metrics },
+  isHighlighted,
+  onPress,
+  onLayout,
+}: GoalCardProps) {
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, isHighlighted && styles.highlighted]}
       onPress={onPress}
+      onLayout={onLayout}
       disabled={metrics.length === 0}
       accessibilityRole="button"
       accessibilityHint="Shows this goal's metrics"
@@ -30,8 +38,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderWidth: 2,
+    borderColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     marginHorizontal: 16,
     marginVertical: 4,
     gap: 6,
@@ -41,6 +51,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  highlighted: { borderColor: '#007AFF' },
   name: { fontSize: 16, fontWeight: '700', color: '#111' },
   empty: { fontSize: 14, color: '#888' },
 });

@@ -14,7 +14,7 @@ export async function fetchGoals(): Promise<Goal[]> {
 
   const { data, error } = await supabase!
     .from('goals')
-    .select('id, name, year, display_order, why')
+    .select('*') // not a column list, so a build can ship before a new column's migration has run
     .order('display_order', { ascending: true });
   if (error) throw error;
   const goals = (data as Goal[]) ?? [];

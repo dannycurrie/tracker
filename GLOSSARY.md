@@ -41,8 +41,12 @@ Each 10% of a yearly metric's target, up to 100%.
 _Avoid_: Checkpoint, quarter-end target
 
 **Nudge**:
-A notification that prompts the user about one metric (or, later, a goal). At most one goes out a day.
+A notification that prompts the user about one metric or goal. At most one goes out a day.
 _Avoid_: Reminder, alert, pulse check
+
+**Why nudge**:
+A nudge that connects a goal to the user's own reason for it, rather than asking for action.
+_Avoid_: Motivation, quote
 
 **Follow-up**:
 A single later reminder the user asks for by answering "yes" to a nudge. It isn't a nudge and doesn't count towards the daily limit.

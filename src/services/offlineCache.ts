@@ -1,5 +1,5 @@
 import { createKV } from '../utils/storage';
-import { EntryValue, Goal, Metric, LogEntry } from '../types';
+import { EntryValue, Goal, Metric, LogEntry, WhyMessage } from '../types';
 
 const kv = createKV('offline-cache');
 
@@ -18,6 +18,14 @@ export const offlineCache = {
   },
   setGoals(goals: Goal[]): void {
     kv.set('goals', JSON.stringify(goals));
+  },
+
+  getWhyMessages(): WhyMessage[] | null {
+    const raw = kv.getString('why-messages');
+    return raw ? (JSON.parse(raw) as WhyMessage[]) : null;
+  },
+  setWhyMessages(messages: WhyMessage[]): void {
+    kv.set('why-messages', JSON.stringify(messages));
   },
 
   getPeriodValues(metricId: string, start: string, end: string): EntryValue[] | null {

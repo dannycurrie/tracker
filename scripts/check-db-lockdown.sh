@@ -25,12 +25,12 @@ check() {
   fi
 }
 
-for table in goals metrics log_entries nudges; do
+for table in goals metrics log_entries nudges why_messages; do
   case $table in
     goals) bad_row='{"name":"","year":2027}' ;;
     metrics) bad_row='{"name":"","type":"timed","timeframe":"weekly"}' ;;
     log_entries) bad_row='{"id":"00000000-0000-0000-0000-000000000000","metric_id":"00000000-0000-0000-0000-000000000000","value":0,"logged_at":"2027-01-01T00:00:00Z"}' ;;
-    nudges) bad_row='{"id":"00000000-0000-0000-0000-000000000000"}' ;;
+    nudges | why_messages) bad_row='{"id":"00000000-0000-0000-0000-000000000000"}' ;;
   esac
   check "read $table" "$URL/$table?select=id&limit=1"
   check "insert $table" -X POST -d "$bad_row" "$URL/$table"

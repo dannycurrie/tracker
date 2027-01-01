@@ -7,10 +7,12 @@ import { withoutExpired } from '../pulseCheck/retention';
 import { loadNudgeState, saveNudgeState } from '../pulseCheck/state';
 import { FollowUp, NudgeState } from '../pulseCheck/types';
 import { weekWindow } from '../pulseCheck/weeks';
+import { sendableMessages, WhyInput } from '../pulseCheck/why';
 import { useOfflineQueue } from '../store/offlineQueue';
 import { LogEntry, Metric, MetricType } from '../types';
 import { getPeriodWindow, PeriodWindow } from '../utils/periods';
 import { EntryChange } from './entryEvents';
+import { fetchGoals } from './goals';
 import { fetchPeriodLogEntries } from './logEntries';
 import { logger } from './logger';
 import { fetchUserMetrics } from './metrics';
@@ -22,6 +24,7 @@ import {
   replacePulseCheckNotifications,
   scheduleFollowUp,
 } from './pulseCheckNotifications';
+import { fetchWhyMessages, markWhyMessageSent } from './whyMessages';
 
 const DEBOUNCE_MS = 300;
 const COMPLETE_WEEKS_NEEDED = 6;
@@ -82,11 +85,17 @@ export function handleEntryChange(change: EntryChange): void {
 
 async function recalculate(): Promise<void> {
   const run = ++latestRun;
-  const eligible = (await fetchMetrics()).filter(canBeNudged);
-  if (eligible.length === 0 && !hasPending(loadNudgeState(), new Date())) return;
+  const [metrics, why] = await Promise.all([fetchMetrics(), fetchWhy()]);
+  const eligible = metrics.filter(canBeNudged);
+  const whyMessages = sendableMessages(why);
+  const hasNothingToSend = eligible.length === 0 && whyMessages.length === 0;
+  if (hasNothingToSend && !hasPending(loadNudgeState(), new Date())) return;
 
   const permitted = await ensureNotificationPermission();
-  const entries = permitted ? (await Promise.all(eligible.map(fetchRecentEntries))).flat() : [];
+  const needed = metrics.filter(
+    (m) => eligible.includes(m) || whyMessages.some((w) => w.metric_id === m.id)
+  );
+  const entries = permitted ? (await Promise.all(needed.map(fetchRecentEntries))).flat() : [];
 
   await withState(async () => {
     // A newer recalculation has fresher data.
@@ -102,7 +111,7 @@ async function recalculate(): Promise<void> {
 
     const isEligible = (f: FollowUp) => eligible.some((m) => m.id === f.metricId);
     const followUps = state.followUps.filter((f) => !isPending(f, now) || isEligible(f));
-    const planned = planNudges({ metrics: eligible, entries, state, now }).map((nudge) => ({
+    const planned = planNudges({ metrics, entries, why, state, now }).map((nudge) => ({
       ...nudge,
       id: Crypto.randomUUID(),
     }));
@@ -122,6 +131,7 @@ function recordHistory(): Promise<void> {
     for (const row of unrecordedRows(loadNudgeState(), new Date())) {
       try {
         await upsertNudge(row);
+        if (row.rule === 'why') await markWhyMessageSent(String(row.facts.whyMessageId), row.send_at);
         await withState(() => saveNudgeState(markRecorded(loadNudgeState(), row)));
       } catch (error) {
         logger.error('Failed to record nudge', error, { nudgeId: row.id });
@@ -153,6 +163,15 @@ async function fetchMetrics(): Promise<Metric[]> {
     if (!cached) throw error;
     return cached;
   }
+}
+
+/** Empty if nothing can be loaded, so that metric nudges carry on without it. */
+async function fetchWhy(): Promise<WhyInput> {
+  const [goals, messages] = await Promise.all([
+    fetchGoals().catch(() => offlineCache.getGoals() ?? []),
+    fetchWhyMessages().catch(() => offlineCache.getWhyMessages() ?? []),
+  ]);
+  return { goals, messages };
 }
 
 /** The entries its rules look at: this year's, or this week's and the complete weeks before it. */

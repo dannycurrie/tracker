@@ -16,7 +16,7 @@ const TOMORROW_CATEGORY = 'pulseCheckTomorrow';
 
 type NotificationMetric = Pick<Metric, 'id' | 'name' | 'type'>;
 
-interface NotificationData {
+interface MetricNotificationData {
   metricId: string;
   metricName: string;
   metricType: MetricType;
@@ -24,10 +24,16 @@ interface NotificationData {
   rule?: NudgeRule; // nudges only
 }
 
-export interface PulseCheckResponse extends NotificationData {
-  /** The button pressed, or null for a tap on the notification itself. */
-  action: NudgeAction | null;
+/** A why nudge, which is about a goal. */
+interface GoalNotificationData {
+  goalId: string;
+  nudgeId: string;
 }
+
+type NotificationData = MetricNotificationData | GoalNotificationData;
+
+/** With the button pressed, or null for a tap on the notification itself. */
+export type PulseCheckResponse = NotificationData & { action: NudgeAction | null };
 
 /** Registers the answer buttons. */
 export function configurePulseCheckNotifications(): void {
@@ -71,23 +77,19 @@ export async function replacePulseCheckNotifications(
 
   const scheduled: ScheduledNudge[] = [];
   for (const nudge of nudges) {
-    const metric = metrics.find((m) => m.id === nudge.metricId);
-    if (metric && (await scheduleNudge(nudge, metric))) scheduled.push(nudge);
+    const data = nudgeData(nudge, metrics);
+    if (data && (await schedule(nudgeIdentifier(nudge.id), nudge, data, categoryFor(nudge)))) {
+      scheduled.push(nudge);
+    }
   }
   return scheduled;
 }
 
-function scheduleNudge(nudge: ScheduledNudge, metric: NotificationMetric): Promise<boolean> {
-  return schedule(
-    nudgeIdentifier(nudge.id),
-    nudge,
-    {
-      ...metricData(metric),
-      nudgeId: nudge.id,
-      rule: nudge.rule,
-    },
-    categoryFor(nudge)
-  );
+function nudgeData(nudge: ScheduledNudge, metrics: NotificationMetric[]): NotificationData | null {
+  const { id: nudgeId, rule, goalId } = nudge;
+  if (rule === 'why') return goalId ? { goalId, nudgeId } : null;
+  const metric = metrics.find((m) => m.id === nudge.metricId);
+  return metric ? { ...metricData(metric), nudgeId, rule } : null;
 }
 
 export function scheduleFollowUp(followUp: FollowUp, metric: NotificationMetric): Promise<boolean> {

@@ -5,8 +5,8 @@ export type NudgeAction = 'yes' | 'not_this_week';
 export type NudgeFacts = Record<string, number | string>;
 
 export interface NudgeProposal {
-  metricId: string | null; // null for why nudges (phase 5)
-  goalId: string | null; // null until goals exist (phase 3)
+  metricId: string | null; // null for why nudges, which are about a goal
+  goalId: string | null; // null if the metric has no goal
   rule: NudgeRule;
   facts: NudgeFacts;
   message: string;

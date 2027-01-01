@@ -8,7 +8,8 @@ import { MetricLogScreen } from './MetricLogScreen/MetricLogScreen';
 import { ChecklistScreen } from './ChecklistScreen/ChecklistScreen';
 
 export type RootStackParamList = {
-  Plan: undefined;
+  /** The plan view, pointing out one goal for a few seconds if given. */
+  Plan: { goalId?: string } | undefined;
   /** The metrics screen: every metric, or only one goal's. */
   Dashboard: { goalId: string } | undefined;
   AddMetric: undefined;
