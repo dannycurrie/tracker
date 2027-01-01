@@ -31,8 +31,9 @@ export const useTimerStore = create<TimerStoreState>()(
         })),
       stopTimer: (metricId) =>
         set((state) => {
-          const { [metricId]: _removed, ...rest } = state.timers;
-          return { timers: rest };
+          const timers = { ...state.timers };
+          delete timers[metricId];
+          return { timers };
         }),
       getStartedAt: (metricId) => get().timers[metricId]?.startedAt ?? null,
     }),

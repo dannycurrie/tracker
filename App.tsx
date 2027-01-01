@@ -8,9 +8,14 @@ import { isLocalMode } from './src/config/mode';
 import { logger } from './src/services/logger';
 import { RootStack } from './src/screens';
 import { useHealthSync } from './src/hooks/useHealthSync';
+import { usePulseCheck } from './src/hooks/usePulseCheck';
+import { navigationRef, onNavigationReady } from './src/navigation/navigationRef';
+import { requestRecalculation } from './src/services/pulseCheck';
 import { configureTimerNotifications } from './src/services/timerNotifications';
+import { configurePulseCheckNotifications } from './src/services/pulseCheckNotifications';
 
 configureTimerNotifications();
+configurePulseCheckNotifications();
 
 export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
@@ -25,14 +30,15 @@ export default function App() {
     }).finally(() => setSessionReady(true));
   }, []);
 
-  useHealthSync();
+  useHealthSync(requestRecalculation);
+  usePulseCheck();
 
   if (!sessionReady) return null;
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef} onReady={onNavigationReady}>
           <RootStack />
         </NavigationContainer>
       </QueryClientProvider>

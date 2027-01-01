@@ -10,7 +10,7 @@ interface UseTimerResult {
 }
 
 export function useTimer(metricId: string): UseTimerResult {
-  const { startTimer, stopTimer, getStartedAt } = useTimerStore();
+  const { startTimer, stopTimer } = useTimerStore();
   const startedAt = useTimerStore((s) => s.timers[metricId]?.startedAt ?? null);
   const isRunning = startedAt !== null;
 

@@ -7,6 +7,7 @@ import { isLocalMode } from '../config/mode';
 import { useOfflineQueue } from '../store/offlineQueue';
 import { LogEntry, PendingLogEntry } from '../types';
 import { queryClient } from './queryClient';
+import { announceEntryChange } from './entryEvents';
 
 export interface InsertLogEntryParams {
   id: string;
@@ -107,6 +108,7 @@ export async function deleteLogEntry(id: string, metricId: string): Promise<void
   if (isLocalMode) {
     localDb.deleteLogEntry(id);
     invalidatePeriodEntries(metricId);
+    announceEntryChange({ type: 'deleted', metricId });
     return;
   }
 
@@ -115,6 +117,7 @@ export async function deleteLogEntry(id: string, metricId: string): Promise<void
     logger.info('Offline — queuing log entry deletion', { id });
     useOfflineQueue.getState().enqueueDeletion(id);
     optimisticallyRemoveEntry(id, metricId);
+    announceEntryChange({ type: 'deleted', metricId });
     return;
   }
 
@@ -124,6 +127,7 @@ export async function deleteLogEntry(id: string, metricId: string): Promise<void
     throw error;
   }
   invalidatePeriodEntries(metricId);
+  announceEntryChange({ type: 'deleted', metricId });
 }
 
 export async function insertLogEntry(params: InsertLogEntryParams): Promise<void> {
@@ -141,6 +145,7 @@ export async function insertLogEntry(params: InsertLogEntryParams): Promise<void
   if (isLocalMode) {
     localDb.insertLogEntry(entry);
     invalidatePeriodEntries(metricId);
+    announceEntryChange({ type: 'logged', metricId, loggedAt });
     return;
   }
 
@@ -149,6 +154,7 @@ export async function insertLogEntry(params: InsertLogEntryParams): Promise<void
     logger.info('Offline — queuing log entry', { metricId, value });
     useOfflineQueue.getState().enqueue(entry);
     optimisticallyAddEntry(entry);
+    announceEntryChange({ type: 'logged', metricId, loggedAt });
     return;
   }
 
@@ -167,9 +173,11 @@ export async function insertLogEntry(params: InsertLogEntryParams): Promise<void
     logger.error('Failed to insert log entry, queuing for retry', error, { metricId, value });
     useOfflineQueue.getState().enqueue(entry);
     optimisticallyAddEntry(entry);
+    announceEntryChange({ type: 'logged', metricId, loggedAt });
     return;
   }
   invalidatePeriodEntries(metricId);
+  announceEntryChange({ type: 'logged', metricId, loggedAt });
 }
 
 export async function deleteLogEntriesForPeriod(
@@ -180,6 +188,7 @@ export async function deleteLogEntriesForPeriod(
   if (isLocalMode) {
     localDb.deleteLogEntriesForPeriod(metricId, periodStart, periodEnd);
     invalidatePeriodEntries(metricId);
+    announceEntryChange({ type: 'deleted', metricId });
     return;
   }
 
@@ -195,6 +204,7 @@ export async function deleteLogEntriesForPeriod(
     throw error;
   }
   invalidatePeriodEntries(metricId);
+  announceEntryChange({ type: 'deleted', metricId });
 }
 
 function invalidatePeriodEntries(metricId: string): void {

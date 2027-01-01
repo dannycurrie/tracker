@@ -1,0 +1,186 @@
+import * as Crypto from 'expo-crypto';
+import { isLocalMode } from '../config/mode';
+import { applyAnswer, applyEntryLogged, NudgeAnswer } from '../pulseCheck/answers';
+import { markRecorded, unrecordedRows } from '../pulseCheck/history';
+import { canBeNudged, planNudges } from '../pulseCheck/planner';
+import { loadNudgeState, saveNudgeState } from '../pulseCheck/state';
+import { FollowUp, NudgeState } from '../pulseCheck/types';
+import { weekWindow } from '../pulseCheck/weeks';
+import { useOfflineQueue } from '../store/offlineQueue';
+import { LogEntry, Metric, MetricType } from '../types';
+import { EntryChange } from './entryEvents';
+import { fetchPeriodLogEntries } from './logEntries';
+import { logger } from './logger';
+import { fetchUserMetrics } from './metrics';
+import { ensureNotificationPermission } from './notificationPermission';
+import { upsertNudge } from './nudgeHistory';
+import { offlineCache } from './offlineCache';
+import {
+  cancelFollowUp,
+  replacePulseCheckNotifications,
+  scheduleFollowUp,
+} from './pulseCheckNotifications';
+
+const DEBOUNCE_MS = 300;
+const COMPLETE_WEEKS_NEEDED = 6;
+const KEEP_SENT_MS = 60 * 86_400_000;
+
+let debounce: ReturnType<typeof setTimeout> | null = null;
+let latestRun = 0;
+let stateQueue: Promise<void> = Promise.resolve();
+let historyQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Runs tasks that read and write the nudge state one at a time. Keep network
+ * requests out of them, so a slow connection never holds up an answer.
+ */
+function withState(task: () => Promise<void> | void): Promise<void> {
+  stateQueue = stateQueue
+    .then(task)
+    .catch((error) => logger.error('Pulse check state update failed', error));
+  return stateQueue;
+}
+
+/** Recalculates the pending nudges shortly, combining requests that arrive close together. */
+export function requestRecalculation(): void {
+  if (debounce) clearTimeout(debounce);
+  debounce = setTimeout(() => {
+    debounce = null;
+    recalculate()
+      .catch((error) => logger.error('Pulse check recalculation failed', error))
+      .then(recordHistory);
+  }, DEBOUNCE_MS);
+}
+
+/** Applies the user's answer to a nudge. */
+export function answerNudge(answer: NudgeAnswer, metricType: MetricType): Promise<void> {
+  return withState(async () => {
+    const { state, followUp } = applyAnswer(loadNudgeState(), answer, new Date());
+    saveNudgeState(state);
+    // Not left to the recalculation, in case the app is closed before it finishes.
+    if (followUp) {
+      const { metricId: id, metricName: name } = answer;
+      await scheduleFollowUp(followUp, { id, name, type: metricType });
+    }
+  }).then(requestRecalculation);
+}
+
+/** Updates the pulse check after log entries change. */
+export function handleEntryChange(change: EntryChange): void {
+  if (change.type === 'logged') {
+    withState(async () => {
+      const before = loadNudgeState();
+      const after = applyEntryLogged(before, change, new Date());
+      saveNudgeState(after);
+      const cancelled = before.followUps.filter((f) => !after.followUps.includes(f));
+      await Promise.all(cancelled.map(cancelFollowUp));
+    });
+  }
+  requestRecalculation();
+}
+
+async function recalculate(): Promise<void> {
+  const run = ++latestRun;
+  const eligible = (await fetchMetrics()).filter(canBeNudged);
+  if (eligible.length === 0 && !hasPending(loadNudgeState(), new Date())) return;
+
+  const permitted = await ensureNotificationPermission();
+  const entries = permitted ? (await Promise.all(eligible.map(fetchRecentEntries))).flat() : [];
+
+  await withState(async () => {
+    // A newer recalculation has fresher data.
+    if (run !== latestRun) return;
+    const now = new Date();
+    const current = loadNudgeState();
+    const state = withoutPendingNudges(current, now);
+    if (!permitted) {
+      // Nothing gets delivered, so nothing pending may later count as sent.
+      saveNudgeState({ ...state, followUps: state.followUps.filter((f) => !isPending(f, now)) });
+      return;
+    }
+
+    const isEligible = (f: FollowUp) => eligible.some((m) => m.id === f.metricId);
+    const followUps = state.followUps.filter((f) => !isPending(f, now) || isEligible(f));
+    const planned = planNudges({ metrics: eligible, entries, state, now }).map((nudge) => ({
+      ...nudge,
+      id: Crypto.randomUUID(),
+    }));
+    const scheduled = await replacePulseCheckNotifications(
+      planned,
+      followUps.filter((f) => isPending(f, now)),
+      eligible
+    );
+    saveNudgeState({ ...state, followUps, nudges: [...state.nudges, ...scheduled] });
+    logger.info('Pulse check recalculated', { pending: scheduled.length });
+  });
+}
+
+/** Writes nudges that went out, and answers, to the history. Failures wait for the next call. */
+function recordHistory(): Promise<void> {
+  historyQueue = historyQueue.then(async () => {
+    for (const row of unrecordedRows(loadNudgeState(), new Date())) {
+      try {
+        await upsertNudge(row);
+        await withState(() => saveNudgeState(markRecorded(loadNudgeState(), row)));
+      } catch (error) {
+        logger.error('Failed to record nudge', error, { nudgeId: row.id });
+      }
+    }
+  });
+  return historyQueue;
+}
+
+const isPending = (item: { sendAt: string }, now: Date) => new Date(item.sendAt) > now;
+
+function hasPending(state: NudgeState, now: Date): boolean {
+  return [...state.nudges, ...state.followUps].some((item) => isPending(item, now));
+}
+
+/** Drops the nudges about to be replanned, and anything very old. */
+function withoutPendingNudges(state: NudgeState, now: Date): NudgeState {
+  const oldest = new Date(now.getTime() - KEEP_SENT_MS);
+  const isRecent = (item: { sendAt: string }) => new Date(item.sendAt) >= oldest;
+  return {
+    ...state,
+    nudges: state.nudges.filter((n) => !isPending(n, now) && isRecent(n)),
+    followUps: state.followUps.filter(isRecent),
+  };
+}
+
+// The connection can fail while the device still counts as online. The two
+// fetches below then use what's cached, as they do when it's offline.
+
+async function fetchMetrics(): Promise<Metric[]> {
+  try {
+    return await fetchUserMetrics();
+  } catch (error) {
+    const cached = offlineCache.getMetrics();
+    if (!cached) throw error;
+    return cached;
+  }
+}
+
+/** The metric's entries for this week and the complete weeks before it, including unsynced ones. */
+async function fetchRecentEntries(metric: Metric): Promise<LogEntry[]> {
+  const now = new Date();
+  const { start } = weekWindow(now, COMPLETE_WEEKS_NEEDED);
+  const { end } = weekWindow(now);
+
+  let entries: LogEntry[];
+  try {
+    entries = await fetchPeriodLogEntries(metric.id, start, end);
+  } catch {
+    entries = offlineCache.getLogEntries(metric.id, start.toISOString(), end.toISOString()) ?? [];
+  }
+  return isLocalMode ? entries : withOfflineQueue(metric.id, entries);
+}
+
+/** Applies queued changes, which a fetch leaves out if an upload failed while online. */
+function withOfflineQueue(metricId: string, entries: LogEntry[]): LogEntry[] {
+  const { queue: queued, pendingDeletes } = useOfflineQueue.getState();
+  const known = new Set(entries.map((e) => e.id));
+  const unsynced = queued
+    .filter((e) => e.metric_id === metricId && !known.has(e.id))
+    .map((e) => ({ ...e, created_at: e.logged_at }));
+  return [...entries, ...unsynced].filter((e) => !pendingDeletes.includes(e.id));
+}

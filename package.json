@@ -8,7 +8,8 @@
     "ios": "expo run:ios",
     "lint": "eslint src --ext .ts,.tsx",
     "format": "prettier --write 'src/**/*.{ts,tsx}'",
-    "android": "expo run:android"
+    "android": "expo run:android",
+    "test": "vitest run"
   },
   "dependencies": {
     "@logtail/browser": "^0.5.8",
@@ -41,6 +42,7 @@
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-native": "^4.1.0",
     "prettier": "^3.2.5",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
   }
 }

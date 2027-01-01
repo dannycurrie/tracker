@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { logger } from './logger';
+import { ensureNotificationPermission } from './notificationPermission';
 import { Metric } from '../types';
 import { POMODORO_MS } from '../utils/pomodoro';
 
@@ -18,14 +19,6 @@ export function configureTimerNotifications(): void {
       shouldSetBadge: false,
     }),
   });
-}
-
-async function ensurePermission(): Promise<boolean> {
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  if (!current.canAskAgain) return false;
-  const requested = await Notifications.requestPermissionsAsync();
-  return requested.granted;
 }
 
 interface ReminderSpec {
@@ -59,7 +52,7 @@ function reminderSpec(metric: Pick<Metric, 'name' | 'type'>): ReminderSpec {
  */
 export async function scheduleTimerReminder(metric: Pick<Metric, 'id' | 'name' | 'type'>): Promise<void> {
   try {
-    if (!(await ensurePermission())) return;
+    if (!(await ensureNotificationPermission())) return;
     const spec = reminderSpec(metric);
     await Notifications.cancelScheduledNotificationAsync(notificationId(metric.id));
     await Notifications.scheduleNotificationAsync({

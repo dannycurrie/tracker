@@ -15,6 +15,7 @@ import { useMetrics } from '../../hooks/useMetrics';
 import { useChecklistState } from '../../hooks/useChecklistState';
 import { checkItem, uncheckItem } from '../../services/checklistItems';
 import { formatPeriodLabel } from '../../utils/periods';
+import { Metric } from '../../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Checklist'>;
 
@@ -23,11 +24,15 @@ export function ChecklistScreen({ route, navigation }: Props) {
   const { metrics } = useMetrics();
   const metric = metrics.find((m) => m.id === metricId);
 
+  // Metrics are still loading when a nudge launches the app straight to this screen.
+  if (!metric) return null;
+  return <Checklist metric={metric} navigation={navigation} />;
+}
+
+function Checklist({ metric, navigation }: { metric: Metric; navigation: Props['navigation'] }) {
   const [isPending, setIsPending] = useState<number | null>(null);
 
-  const { isItemChecked, isLoading } = useChecklistState(metric ?? metrics[0]);
-
-  if (!metric) return null;
+  const { isItemChecked, isLoading } = useChecklistState(metric);
 
   const items = metric.checklist_items ?? [];
 
