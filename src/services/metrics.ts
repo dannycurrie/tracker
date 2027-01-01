@@ -20,7 +20,7 @@ export async function fetchUserMetrics(): Promise<Metric[]> {
 
   const { data, error } = await supabase!
     .from('metrics')
-    .select('id, name, type, timeframe, source, display_order, created_at, checklist_items, status')
+    .select('*') // not a column list, so a build can ship before a new column's migration has run
     .order('display_order', { ascending: true });
 
   if (error) throw error;

@@ -1,5 +1,6 @@
 import { createKV } from '../utils/storage';
 import { Metric, LogEntry, MetricType, MetricTimeframe, MetricSource, PendingLogEntry } from '../types';
+import { NudgeRow } from '../pulseCheck/history';
 import { getPeriodWindow } from '../utils/periods';
 import { stableChecklistItemId } from '../utils/checklist';
 
@@ -7,6 +8,7 @@ const storage = createKV('local-db');
 
 const METRICS_KEY = 'local:metrics';
 const ENTRIES_KEY = 'local:log_entries';
+const NUDGES_KEY = 'local:nudges';
 const SEEDED_KEY = 'local:seeded';
 
 function hoursAgo(h: number): string {
@@ -25,6 +27,7 @@ function buildSeedMetrics(): Metric[] {
     { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'], status: 'active' },
     { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
     { id: 'mock-6', name: 'Old habit',       type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 5, created_at: hoursAgo(72), checklist_items: null, status: 'inactive' }, // hidden
+    { id: 'mock-7', name: 'Feedback given',  type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 6, created_at: daysAgo(70), checklist_items: null, status: 'active', nudges_enabled: true }, // slipped: nudges
   ];
 }
 
@@ -56,6 +59,8 @@ function buildSeedEntries(): LogEntry[] {
     // Monthly metric: daysAgo(35-36) always lands in the previous calendar month
     { id: 'mock-prev-5', metric_id: 'mock-3', value: 7, logged_at: daysAgo(35), session_start_at: null, created_at: now },
     { id: 'mock-prev-6', metric_id: 'mock-3', value: 8, logged_at: daysAgo(36), session_start_at: null, created_at: now },
+    // Feedback given — logged three to six weeks ago, nothing since
+    ...[21, 28, 35, 42].map((d) => ({ id: `mock-feedback-${d}`, metric_id: 'mock-7', value: 3, logged_at: daysAgo(d), session_start_at: null, created_at: now })),
     // Morning Routine checklist — items 0 (Workout) and 1 (Vitamins) checked in current period
     { id: stableChecklistItemId('mock-4', 0, checklistPeriodStart), metric_id: 'mock-4', value: 0.25, logged_at: hoursAgo(2), session_start_at: null, created_at: now },
     { id: stableChecklistItemId('mock-4', 1, checklistPeriodStart), metric_id: 'mock-4', value: 0.25, logged_at: hoursAgo(1), session_start_at: null, created_at: now },
@@ -155,6 +160,12 @@ export const localDb = {
           new Date(e.logged_at) < periodEnd
       )
       .sort((a, b) => new Date(b.logged_at).getTime() - new Date(a.logged_at).getTime());
+  },
+
+  upsertNudge(row: NudgeRow): void {
+    const raw = storage.getString(NUDGES_KEY);
+    const rows = raw ? (JSON.parse(raw) as NudgeRow[]) : [];
+    storage.set(NUDGES_KEY, JSON.stringify([...rows.filter((r) => r.id !== row.id), row]));
   },
 
   deleteLogEntry(id: string): void {

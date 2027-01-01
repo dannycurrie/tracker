@@ -13,6 +13,7 @@ export interface Metric {
   created_at: string;
   checklist_items: string[] | null;
   status: MetricStatus;
+  nudges_enabled?: boolean; // set in the DB only; missing on rows cached before the column existed
 }
 
 export interface LogEntry {

@@ -31,7 +31,9 @@ CREATE TABLE metrics (
   created_at      TIMESTAMPTZ      NOT NULL DEFAULT now(),
   source          metric_source    DEFAULT 'user',
   checklist_items JSONB,           -- 007: ordered item labels; null unless type = 'checklist'
-  status          metric_status    NOT NULL DEFAULT 'active' -- 011: inactive metrics are hidden in the app; set in the DB only
+  status          metric_status    NOT NULL DEFAULT 'active', -- 011: inactive metrics are hidden in the app; set in the DB only
+  nudges_enabled  BOOLEAN          NOT NULL DEFAULT false -- 012: whether the pulse check may nudge about it; set in the DB only
+                                   -- ALTER TABLE metrics ADD COLUMN nudges_enabled BOOLEAN NOT NULL DEFAULT false;
 );
 
 CREATE TABLE log_entries (
@@ -41,6 +43,23 @@ CREATE TABLE log_entries (
   logged_at        TIMESTAMPTZ  NOT NULL,
   session_start_at TIMESTAMPTZ,
   created_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- 012: nudges that went out, and the user's answers. The app generates the id
+-- and upserts on it, so writes are safe to repeat.
+CREATE TABLE nudges (
+  id           UUID         PRIMARY KEY,
+  metric_id    UUID         REFERENCES metrics(id) ON DELETE SET NULL,
+  goal_id      UUID,        -- foreign key to be added with the goals table
+  rule         TEXT         NOT NULL,
+  facts        JSONB        NOT NULL DEFAULT '{}',
+  message      TEXT         NOT NULL,
+  actions      TEXT[]       NOT NULL DEFAULT '{}',
+  send_at      TIMESTAMPTZ  NOT NULL,
+  source       TEXT         NOT NULL,
+  response     TEXT         CHECK (response IN ('yes', 'not_this_week')), -- null: not answered
+  responded_at TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
 -- ============================================================

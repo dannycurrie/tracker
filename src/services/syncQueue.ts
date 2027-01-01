@@ -3,6 +3,7 @@ import { isLocalMode } from '../config/mode';
 import { useOfflineQueue } from '../store/offlineQueue';
 import { queryClient } from './queryClient';
 import { logger } from './logger';
+import { announceEntryChange } from './entryEvents';
 
 export async function drainQueue(): Promise<void> {
   if (isLocalMode) return;
@@ -60,4 +61,5 @@ export async function drainQueue(): Promise<void> {
 
   queryClient.invalidateQueries({ queryKey: ['periodEntries'] });
   queryClient.invalidateQueries({ queryKey: ['periodLogEntries'] });
+  announceEntryChange({ type: 'synced' });
 }

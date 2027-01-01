@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Metric } from '../types';
 import { fetchPeriodEntries } from '../services/logEntries';
 import { getPreviousPeriodWindow } from '../utils/periods';
-import { computeMean } from '../utils/averageCalc';
+import { computePeriodValue } from '../utils/periodValue';
 
 export function usePreviousPeriodValue(metric: Metric): { value: number | null } {
   const isChecklist = metric.type === 'checklist';
@@ -17,11 +17,7 @@ export function usePreviousPeriodValue(metric: Metric): { value: number | null }
 
   if (isChecklist || !data || data.length === 0) return { value: null };
 
-  const values = data.map((r) => r.value);
-  const aggregate =
-    metric.type === 'average'
-      ? computeMean(values)
-      : values.reduce((acc, v) => acc + v, 0);
+  const aggregate = computePeriodValue(metric.type, data);
 
   return { value: aggregate === 0 ? null : aggregate };
 }
