@@ -15,10 +15,10 @@ interface OfflineQueueState {
   queue: PendingLogEntry[];
   pendingDeletes: string[];
   enqueue: (entry: PendingLogEntry) => void;
-  dequeueAll: () => PendingLogEntry[];
+  remove: (id: string) => void;
   peek: () => PendingLogEntry[];
   enqueueDeletion: (id: string) => void;
-  dequeueAllDeletions: () => string[];
+  removeDeletion: (id: string) => void;
 }
 
 export const useOfflineQueue = create<OfflineQueueState>()(
@@ -27,18 +27,11 @@ export const useOfflineQueue = create<OfflineQueueState>()(
       queue: [],
       pendingDeletes: [],
       enqueue: (entry) => set((state) => ({ queue: [...state.queue, entry] })),
-      dequeueAll: () => {
-        const entries = get().queue;
-        set({ queue: [] });
-        return entries;
-      },
+      remove: (id) => set((state) => ({ queue: state.queue.filter((e) => e.id !== id) })),
       peek: () => get().queue,
       enqueueDeletion: (id) => set((state) => ({ pendingDeletes: [...state.pendingDeletes, id] })),
-      dequeueAllDeletions: () => {
-        const ids = get().pendingDeletes;
-        set({ pendingDeletes: [] });
-        return ids;
-      },
+      removeDeletion: (id) =>
+        set((state) => ({ pendingDeletes: state.pendingDeletes.filter((d) => d !== id) })),
     }),
     {
       name: 'offline-queue',

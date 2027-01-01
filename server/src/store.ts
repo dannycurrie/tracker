@@ -23,8 +23,8 @@ export interface MetricsStore {
 const PAGE_SIZE = 1000;
 
 export function createSupabaseStore(config: Config): MetricsStore {
-  // The DB is single-tenant (no user_id, no RLS), so there is no owner filter.
-  // The secret key keeps this working once RLS is enabled (prds/009-db-lockdown.md).
+  // The DB is single-tenant (no user_id), so there is no owner filter.
+  // The secret key bypasses the owner-only RLS policies (prds/009-db-lockdown.md).
   const supabase = createClient(config.supabaseUrl, config.supabaseSecretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -4,9 +4,9 @@
 --
 -- Deploy via Supabase dashboard SQL editor or migration file.
 --
--- Access model (live): single-tenant. There is no user_id column, no RLS, and
--- the app never signs in. Anyone holding the anon key can read and write every
--- row. See prds/009-db-lockdown.md.
+-- Access model (013): single-tenant, with no user_id column. RLS lets only the
+-- owner's account use the tables, and the anon key has no access. After creating
+-- the tables, run scripts/db-lockdown.sql. See prds/009-db-lockdown.md.
 
 -- ============================================================
 -- Types
