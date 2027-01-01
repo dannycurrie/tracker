@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getPeriodWindow as appGetPeriodWindow } from '../../src/utils/periods';
+import type { MetricTimeframe } from '../../src/types';
 import { formatInZone, getPeriodWindow, periodsOverlapping } from '../src/periods';
 
 const LONDON = 'Europe/London';
+const TIMEFRAMES: MetricTimeframe[] = ['weekly', 'monthly', 'yearly'];
 
-const window = (tf: 'weekly' | 'monthly', iso: string, tz = LONDON) => {
+const window = (tf: MetricTimeframe, iso: string, tz = LONDON) => {
   const p = getPeriodWindow(tf, new Date(iso), tz);
   return { start: formatInZone(p.start, tz), end: formatInZone(p.end, tz) };
 };
@@ -57,6 +59,16 @@ describe('getPeriodWindow', () => {
     });
   });
 
+  it('runs yearly periods from 1 January to 1 January in local time', () => {
+    const y2026 = { start: '2026-01-01T00:00:00+00:00', end: '2027-01-01T00:00:00+00:00' };
+    expect(window('yearly', '2026-07-15T12:00:00Z')).toEqual(y2026);
+    expect(window('yearly', '2026-01-01T00:00:00Z')).toEqual(y2026);
+    expect(window('yearly', '2026-12-31T23:59:59.999Z')).toEqual(y2026);
+    // Already 2027 in Sydney, still 2026 in New York.
+    expect(window('yearly', '2026-12-31T15:00:00Z', 'Australia/Sydney').start).toBe('2027-01-01T00:00:00+11:00');
+    expect(window('yearly', '2027-01-01T03:00:00Z', 'America/New_York').start).toBe('2026-01-01T00:00:00-05:00');
+  });
+
   it('works for timezones ahead of UTC and with half-hour offsets', () => {
     expect(window('weekly', '2026-10-18T19:00:00Z', 'Asia/Kolkata')).toEqual({
       start: '2026-10-19T00:00:00+05:30',
@@ -70,7 +82,7 @@ describe('getPeriodWindow', () => {
 
   it('stays contiguous at local midnight in a zone whose DST changes happen at midnight', () => {
     const tz = 'America/Santiago';
-    for (const tf of ['weekly', 'monthly'] as const) {
+    for (const tf of TIMEFRAMES) {
       const periods = periodsOverlapping(tf, new Date('2026-01-01T00:00:00Z'), new Date('2028-01-01T00:00:00Z'), tz);
       for (let i = 1; i < periods.length; i++) {
         expect(periods[i].start.getTime()).toBe(periods[i - 1].end.getTime());
@@ -93,7 +105,7 @@ describe('parity with the app', () => {
       const mismatches: string[] = [];
       // Every 5 hours across two years, so samples land on every hour of day and across DST.
       for (let t = Date.parse('2026-01-01T00:00:00Z'); t < Date.parse('2028-01-01T00:00:00Z'); t += 5 * 3_600_000) {
-        for (const tf of ['weekly', 'monthly'] as const) {
+        for (const tf of TIMEFRAMES) {
           const now = new Date(t);
           const ours = getPeriodWindow(tf, now, tz);
           const app = appGetPeriodWindow(tf, now);
@@ -108,7 +120,7 @@ describe('parity with the app', () => {
 });
 
 describe('periodsOverlapping', () => {
-  const starts = (tf: 'weekly' | 'monthly', from: string, to: string) =>
+  const starts = (tf: MetricTimeframe, from: string, to: string) =>
     periodsOverlapping(tf, new Date(from), new Date(to), LONDON).map((p) => formatInZone(p.start, LONDON));
 
   it('includes the periods that the window only partly covers', () => {
@@ -136,6 +148,13 @@ describe('periodsOverlapping', () => {
     expect(starts('monthly', '2026-11-15T00:00:00Z', '2027-02-01T00:00:00Z')).toEqual([
       '2026-11-01T00:00:00+00:00',
       '2026-12-01T00:00:00+00:00',
+      '2027-01-01T00:00:00+00:00',
+    ]);
+  });
+
+  it('returns every year the window touches', () => {
+    expect(starts('yearly', '2026-12-31T00:00:00Z', '2028-01-01T00:00:00Z')).toEqual([
+      '2026-01-01T00:00:00+00:00',
       '2027-01-01T00:00:00+00:00',
     ]);
   });

@@ -123,6 +123,26 @@ describe('day buckets', () => {
     ]);
   });
 
+  it('carries a latest value forward day by day, counting only entries on the day', () => {
+    const m = metricRow({ id: 'm', type: 'latest', timeframe: 'yearly' });
+    const buckets = days(
+      m,
+      [entry('m', '2026-06-01T08:00:00Z', 12), entry('m', '2026-10-15T08:00:00Z', 0), entry('m', '2026-10-15T09:00:00Z', 14)],
+      at('2026-10-14T00:00:00+01:00', '2026-10-17T00:00:00+01:00')
+    );
+    expect(buckets.map((b) => [b.entryCount, b.value])).toEqual([[0, 12], [2, 14], [0, 14]]);
+  });
+
+  it('splits a yearly total into days', () => {
+    const m = metricRow({ id: 'm', type: 'cumulative', timeframe: 'yearly' });
+    const buckets = days(
+      m,
+      [entry('m', '2026-06-01T08:00:00Z', 12), entry('m', '2026-10-15T08:00:00Z', 30)],
+      at('2026-10-14T00:00:00+01:00', '2026-10-16T00:00:00+01:00')
+    );
+    expect(buckets.map((b) => b.value)).toEqual([0, 30]);
+  });
+
   it('keeps checklists on their own timeframe at day granularity', () => {
     const m = metricRow({ id: 'gym', type: 'checklist', checklist_items: ['Stretch', 'Journal'] });
     const weekStart = getPeriodWindow('weekly', new Date('2026-10-14T12:00:00Z'), TZ).start;

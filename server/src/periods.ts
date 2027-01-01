@@ -25,8 +25,8 @@ const HOUR_MS = 3_600_000;
 /**
  * The period of `size` containing `instant`, with boundaries at local midnight in
  * `tz`: daily runs midnight to midnight (23 or 25 hours on DST days), weekly Monday
- * to Monday, monthly the 1st to the 1st. For weekly and monthly this matches the
- * app's `getPeriodWindow` run on a device set to `tz`.
+ * to Monday, monthly the 1st to the 1st, yearly 1 January to 1 January. Except for
+ * daily, this matches the app's `getPeriodWindow` run on a device set to `tz`.
  */
 export function getPeriodWindow(size: BucketSize, instant: Date, tz: string): PeriodWindow {
   const today = wallClock(instant, tz);
@@ -39,6 +39,13 @@ export function getPeriodWindow(size: BucketSize, instant: Date, tz: string): Pe
     const weekday = new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay(); // 0=Sun
     const monday = addDays(today, -((weekday + 6) % 7));
     return { start: startOfDay(monday, tz), end: startOfDay(addDays(monday, 7), tz) };
+  }
+
+  if (size === 'yearly') {
+    return {
+      start: startOfDay({ year: today.year, month: 1, day: 1 }, tz),
+      end: startOfDay({ year: today.year + 1, month: 1, day: 1 }, tz),
+    };
   }
 
   const first = { year: today.year, month: today.month, day: 1 };

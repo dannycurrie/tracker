@@ -1,5 +1,5 @@
 import { createKV } from '../utils/storage';
-import { Metric, LogEntry, MetricType, MetricTimeframe, MetricSource, PendingLogEntry } from '../types';
+import { EntryValue, Goal, Metric, LogEntry, MetricType, MetricTimeframe, MetricSource, PendingLogEntry } from '../types';
 import { NudgeRow } from '../pulseCheck/history';
 import { getPeriodWindow } from '../utils/periods';
 import { stableChecklistItemId } from '../utils/checklist';
@@ -19,15 +19,23 @@ function daysAgo(d: number): string {
   return new Date(Date.now() - d * 86_400_000).toISOString();
 }
 
+// Goals are only set in the DB, so these are fixed.
+const MOCK_GOALS: Goal[] = [
+  { id: 'mock-goal-1', name: 'Mock finances', year: new Date().getFullYear(), display_order: 0, why: 'A mock reason.' },
+  { id: 'mock-goal-2', name: 'Mock thinking', year: new Date().getFullYear(), display_order: 1, why: null },
+];
+
 function buildSeedMetrics(): Metric[] {
   return [
     { id: 'mock-1', name: 'Cups of coffee', type: 'cumulative', timeframe: 'weekly',  source: 'user', display_order: 0, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
-    { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null, status: 'active', goal_id: 'mock-goal-2', target: 120 },
     { id: 'mock-3', name: 'Sleep quality',   type: 'average',     timeframe: 'monthly', source: 'user', display_order: 2, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
     { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'], status: 'active' },
     { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
     { id: 'mock-6', name: 'Old habit',       type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 5, created_at: hoursAgo(72), checklist_items: null, status: 'inactive' }, // hidden
     { id: 'mock-7', name: 'Feedback given',  type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 6, created_at: daysAgo(70), checklist_items: null, status: 'active', nudges_enabled: true }, // slipped: nudges
+    { id: 'mock-8', name: 'Mock savings',    type: 'cumulative',  timeframe: 'yearly',  source: 'user', display_order: 7, created_at: daysAgo(400), checklist_items: null, status: 'active', nudges_enabled: true, goal_id: 'mock-goal-1', target: 1000, unit: '£' }, // 35%: milestone
+    { id: 'mock-9', name: 'Mock retention',  type: 'latest',      timeframe: 'yearly',  source: 'user', display_order: 8, created_at: daysAgo(400), checklist_items: null, status: 'active', goal_id: 'mock-goal-1', target: 90, unit: '%' },
   ];
 }
 
@@ -61,6 +69,11 @@ function buildSeedEntries(): LogEntry[] {
     { id: 'mock-prev-6', metric_id: 'mock-3', value: 8, logged_at: daysAgo(36), session_start_at: null, created_at: now },
     // Feedback given — logged three to six weeks ago, nothing since
     ...[21, 28, 35, 42].map((d) => ({ id: `mock-feedback-${d}`, metric_id: 'mock-7', value: 3, logged_at: daysAgo(d), session_start_at: null, created_at: now })),
+    // Yearly total: one entry just now, so it's always in this year
+    { id: 'mock-savings-1', metric_id: 'mock-8', value: 350, logged_at: hoursAgo(0), session_start_at: null, created_at: now },
+    // Latest number: the value is the most recent, even from an earlier year
+    { id: 'mock-retention-1', metric_id: 'mock-9', value: 70, logged_at: daysAgo(380), session_start_at: null, created_at: now },
+    { id: 'mock-retention-2', metric_id: 'mock-9', value: 72.5, logged_at: daysAgo(370), session_start_at: null, created_at: now },
     // Morning Routine checklist — items 0 (Workout) and 1 (Vitamins) checked in current period
     { id: stableChecklistItemId('mock-4', 0, checklistPeriodStart), metric_id: 'mock-4', value: 0.25, logged_at: hoursAgo(2), session_start_at: null, created_at: now },
     { id: stableChecklistItemId('mock-4', 1, checklistPeriodStart), metric_id: 'mock-4', value: 0.25, logged_at: hoursAgo(1), session_start_at: null, created_at: now },
@@ -99,6 +112,10 @@ export const localDb = {
     return readMetrics();
   },
 
+  fetchGoals(): Goal[] {
+    return MOCK_GOALS;
+  },
+
   createMetric(name: string, type: MetricType, timeframe: MetricTimeframe, source: MetricSource = 'user', checklistItems?: string[]): Metric {
     const metrics = readMetrics();
     const nextOrder = metrics.length > 0 ? Math.max(...metrics.map((m) => m.display_order)) + 1 : 0;
@@ -117,7 +134,7 @@ export const localDb = {
     return metric;
   },
 
-  fetchPeriodEntries(metricId: string, periodStart: Date, periodEnd: Date): { value: number }[] {
+  fetchPeriodEntries(metricId: string, periodStart: Date, periodEnd: Date): EntryValue[] {
     return readEntries()
       .filter(
         (e) =>
@@ -125,7 +142,7 @@ export const localDb = {
           new Date(e.logged_at) >= periodStart &&
           new Date(e.logged_at) < periodEnd
       )
-      .map((e) => ({ value: e.value }));
+      .map((e) => ({ value: e.value, logged_at: e.logged_at }));
   },
 
   insertLogEntry(entry: PendingLogEntry): void {

@@ -1,5 +1,5 @@
 import { createKV } from '../utils/storage';
-import { Metric, LogEntry } from '../types';
+import { EntryValue, Goal, Metric, LogEntry } from '../types';
 
 const kv = createKV('offline-cache');
 
@@ -12,11 +12,19 @@ export const offlineCache = {
     kv.set('metrics', JSON.stringify(metrics));
   },
 
-  getPeriodValues(metricId: string, start: string, end: string): { value: number }[] | null {
-    const raw = kv.getString(`pv:${metricId}:${start}:${end}`);
-    return raw ? (JSON.parse(raw) as { value: number }[]) : null;
+  getGoals(): Goal[] | null {
+    const raw = kv.getString('goals');
+    return raw ? (JSON.parse(raw) as Goal[]) : null;
   },
-  setPeriodValues(metricId: string, start: string, end: string, values: { value: number }[]): void {
+  setGoals(goals: Goal[]): void {
+    kv.set('goals', JSON.stringify(goals));
+  },
+
+  getPeriodValues(metricId: string, start: string, end: string): EntryValue[] | null {
+    const raw = kv.getString(`pv:${metricId}:${start}:${end}`);
+    return raw ? (JSON.parse(raw) as EntryValue[]) : null;
+  },
+  setPeriodValues(metricId: string, start: string, end: string, values: EntryValue[]): void {
     kv.set(`pv:${metricId}:${start}:${end}`, JSON.stringify(values));
   },
 

@@ -25,8 +25,9 @@ check() {
   fi
 }
 
-for table in metrics log_entries nudges; do
+for table in goals metrics log_entries nudges; do
   case $table in
+    goals) bad_row='{"name":"","year":2027}' ;;
     metrics) bad_row='{"name":"","type":"timed","timeframe":"weekly"}' ;;
     log_entries) bad_row='{"id":"00000000-0000-0000-0000-000000000000","metric_id":"00000000-0000-0000-0000-000000000000","value":0,"logged_at":"2027-01-01T00:00:00Z"}' ;;
     nudges) bad_row='{"id":"00000000-0000-0000-0000-000000000000"}' ;;

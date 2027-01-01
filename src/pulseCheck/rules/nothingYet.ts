@@ -5,6 +5,7 @@ const WEDNESDAY = 3;
 
 export const nothingYet: RuleDefinition = {
   rule: 'nothing_yet',
+  timeframe: 'weekly',
   actions: ['yes', 'not_this_week'],
   wordings: [
     (name) => `Nothing logged for ${name} yet this week. Can you make time tonight?`,

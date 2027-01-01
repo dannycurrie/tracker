@@ -5,7 +5,7 @@ import { localDb } from './localDb';
 import { offlineCache } from './offlineCache';
 import { isLocalMode } from '../config/mode';
 import { useOfflineQueue } from '../store/offlineQueue';
-import { LogEntry, PendingLogEntry } from '../types';
+import { EntryValue, LogEntry, PendingLogEntry } from '../types';
 import { queryClient } from './queryClient';
 import { announceEntryChange } from './entryEvents';
 
@@ -21,7 +21,7 @@ export async function fetchPeriodEntries(
   metricId: string,
   periodStart: Date,
   periodEnd: Date
-): Promise<{ value: number }[]> {
+): Promise<EntryValue[]> {
   if (isLocalMode) return localDb.fetchPeriodEntries(metricId, periodStart, periodEnd);
 
   const startIso = periodStart.toISOString();
@@ -35,13 +35,14 @@ export async function fetchPeriodEntries(
 
   const { data, error } = await supabase!
     .from('log_entries')
-    .select('value')
+    .select('value, logged_at')
     .eq('metric_id', metricId)
     .gte('logged_at', startIso)
-    .lt('logged_at', endIso);
+    .lt('logged_at', endIso)
+    .order('logged_at', { ascending: false });
 
   if (error) throw error;
-  const values = (data ?? []) as { value: number }[];
+  const values = (data ?? []) as EntryValue[];
   offlineCache.setPeriodValues(metricId, startIso, endIso, values);
   return values;
 }
@@ -97,11 +98,11 @@ function pendingEntriesInPeriod(metricId: string, startIso: string, endIso: stri
     }));
 }
 
-function pendingValuesInPeriod(metricId: string, startIso: string, endIso: string): { value: number }[] {
+function pendingValuesInPeriod(metricId: string, startIso: string, endIso: string): EntryValue[] {
   const pendingDeletes = new Set(useOfflineQueue.getState().pendingDeletes);
   return pendingEntriesInPeriod(metricId, startIso, endIso)
     .filter((e) => !pendingDeletes.has(e.id))
-    .map((e) => ({ value: e.value }));
+    .map((e) => ({ value: e.value, logged_at: e.logged_at }));
 }
 
 export async function deleteLogEntry(id: string, metricId: string): Promise<void> {
@@ -213,9 +214,9 @@ function invalidatePeriodEntries(metricId: string): void {
 }
 
 function optimisticallyAddEntry(entry: PendingLogEntry): void {
-  queryClient.setQueriesData<{ value: number }[]>(
+  queryClient.setQueriesData<EntryValue[]>(
     { queryKey: ['periodEntries', entry.metric_id] },
-    (old) => (old ?? []).concat({ value: entry.value })
+    (old) => (old ?? []).concat({ value: entry.value, logged_at: entry.logged_at })
   );
   queryClient.setQueriesData<LogEntry[]>(
     { queryKey: ['periodLogEntries', entry.metric_id] },
@@ -234,15 +235,12 @@ function optimisticallyAddEntry(entry: PendingLogEntry): void {
 }
 
 function optimisticallyRemoveEntry(id: string, metricId: string): void {
-  // Find the entry's value in the in-memory cache before removing it
+  // Find the entry in the in-memory cache before removing it
   const cached = queryClient.getQueriesData<LogEntry[]>({ queryKey: ['periodLogEntries', metricId] });
-  let removedValue: number | undefined;
+  let removed: LogEntry | undefined;
   for (const [, data] of cached) {
-    const found = data?.find((e) => e.id === id);
-    if (found) {
-      removedValue = found.value;
-      break;
-    }
+    removed = data?.find((e) => e.id === id);
+    if (removed) break;
   }
 
   queryClient.setQueriesData<LogEntry[]>(
@@ -250,13 +248,13 @@ function optimisticallyRemoveEntry(id: string, metricId: string): void {
     (old) => (old ?? []).filter((e) => e.id !== id)
   );
 
-  if (removedValue !== undefined) {
-    const val = removedValue;
-    queryClient.setQueriesData<{ value: number }[]>(
+  if (removed) {
+    const { value, logged_at } = removed;
+    queryClient.setQueriesData<EntryValue[]>(
       { queryKey: ['periodEntries', metricId] },
       (old) => {
         if (!old) return old;
-        const idx = old.findIndex((e) => e.value === val);
+        const idx = old.findIndex((e) => e.value === value && e.logged_at === logged_at);
         return idx === -1 ? old : [...old.slice(0, idx), ...old.slice(idx + 1)];
       }
     );

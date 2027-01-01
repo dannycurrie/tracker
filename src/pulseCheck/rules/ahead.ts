@@ -1,11 +1,10 @@
-import { MetricType } from '../../types';
+import { isSummed } from '../summed';
 import { RuleDefinition } from '../types';
 import { weekTotal, weekWindow } from '../weeks';
 
-const SUMMED_TYPES: MetricType[] = ['cumulative', 'timed', 'pomodoro'];
-
 export const ahead: RuleDefinition = {
   rule: 'ahead',
+  timeframe: 'weekly',
   actions: [],
   // Names can be plural or uncountable, so no wording makes the name the subject of a verb.
   wordings: [
@@ -14,12 +13,12 @@ export const ahead: RuleDefinition = {
     (name) => `This week’s total for ${name} is already higher than last week’s. Good going.`,
     (name) => `You’re ahead of last week on ${name}. That’s worth noticing.`,
   ],
-  evaluate: ({ metric, entries, at, isNextSlot, sent }) => {
+  evaluate: ({ metric, entries, at, isNextSlot, earlier }) => {
     // It depends on new logging, so it isn't planned any further ahead than the next nudge time.
-    if (!isNextSlot || !SUMMED_TYPES.includes(metric.type)) return null;
+    if (!isNextSlot || !isSummed(metric.type)) return null;
 
     const { start, end } = weekWindow(at);
-    const sentThisWeek = sent.some((n) => {
+    const sentThisWeek = earlier.some((n) => {
       const sentAt = new Date(n.sendAt);
       return n.rule === 'ahead' && sentAt >= start && sentAt < end;
     });

@@ -12,15 +12,25 @@
 -- Types
 -- ============================================================
 
-CREATE TYPE metric_type AS ENUM ('cumulative', 'timed', 'average', 'checklist', 'pomodoro');
+CREATE TYPE metric_type AS ENUM ('cumulative', 'timed', 'average', 'checklist', 'pomodoro', 'latest');
 -- 010: 'pomodoro' added with: ALTER TYPE metric_type ADD VALUE 'pomodoro';
-CREATE TYPE metric_timeframe AS ENUM ('weekly', 'monthly');
+CREATE TYPE metric_timeframe AS ENUM ('weekly', 'monthly', 'yearly'); -- 014: 'yearly', and 'latest' above. Migration: scripts/migrate-014.sql
 CREATE TYPE metric_source AS ENUM ('user', 'apple_health');
 CREATE TYPE metric_status AS ENUM ('active', 'inactive'); -- 011
 
 -- ============================================================
 -- Tables
 -- ============================================================
+
+-- 014: goals, set in the DB only
+CREATE TABLE goals (
+  id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  name          TEXT         NOT NULL CHECK (char_length(name) > 0),
+  year          INTEGER      NOT NULL,
+  display_order INTEGER      NOT NULL DEFAULT 0,
+  why           TEXT,        -- the user's own reason for the goal
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
 
 CREATE TABLE metrics (
   id              UUID             PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,14 +42,19 @@ CREATE TABLE metrics (
   source          metric_source    DEFAULT 'user',
   checklist_items JSONB,           -- 007: ordered item labels; null unless type = 'checklist'
   status          metric_status    NOT NULL DEFAULT 'active', -- 011: inactive metrics are hidden in the app; set in the DB only
-  nudges_enabled  BOOLEAN          NOT NULL DEFAULT false -- 012: whether the pulse check may nudge about it; set in the DB only
+  nudges_enabled  BOOLEAN          NOT NULL DEFAULT false, -- 012: whether the pulse check may nudge about it; set in the DB only
                                    -- ALTER TABLE metrics ADD COLUMN nudges_enabled BOOLEAN NOT NULL DEFAULT false;
+  -- 014: all set in the DB only
+  goal_id         UUID             REFERENCES goals(id) ON DELETE SET NULL,
+  target          NUMERIC          CHECK (target > 0), -- per period; for yearly metrics, by the end of the year
+  quarter_targets NUMERIC[]        CHECK (cardinality(quarter_targets) = 3), -- running totals for the ends of Q1 to Q3
+  unit            TEXT             -- e.g. '£' or '%'
 );
 
 CREATE TABLE log_entries (
   id               UUID         PRIMARY KEY,
   metric_id        UUID         NOT NULL REFERENCES metrics(id) ON DELETE CASCADE,
-  value            NUMERIC      NOT NULL CHECK (value > 0),
+  value            NUMERIC      NOT NULL CHECK (value >= 0), -- 014: zero is for 'latest' metrics only; the app enforces it
   logged_at        TIMESTAMPTZ  NOT NULL,
   session_start_at TIMESTAMPTZ,
   created_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -50,7 +65,7 @@ CREATE TABLE log_entries (
 CREATE TABLE nudges (
   id           UUID         PRIMARY KEY,
   metric_id    UUID         REFERENCES metrics(id) ON DELETE SET NULL,
-  goal_id      UUID,        -- foreign key to be added with the goals table
+  goal_id      UUID         REFERENCES goals(id) ON DELETE SET NULL,
   rule         TEXT         NOT NULL,
   facts        JSONB        NOT NULL DEFAULT '{}',
   message      TEXT         NOT NULL,

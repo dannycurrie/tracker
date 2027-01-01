@@ -13,7 +13,7 @@ A metric the user has stopped tracking. It's hidden from the app, but its entrie
 _Avoid_: Archived, deleted, hidden
 
 **Period**:
-One week (Monday to Monday) or one month (1st to 1st) in the user's timezone, matching the metric's timeframe.
+One week (Monday to Monday), month (1st to 1st) or year (1 January to 1 January) in the user's timezone, matching the metric's timeframe.
 _Avoid_: Window, interval
 
 **Log entry**:
@@ -31,6 +31,10 @@ _Avoid_: Objective, aim
 **Target**:
 The value a metric aims for in each of its periods; for a yearly metric, by the end of the year. Quarter-end targets are interim targets for a yearly metric.
 _Avoid_: Goal
+
+**Milestone**:
+Each 10% of a yearly metric's target, up to 100%.
+_Avoid_: Checkpoint, quarter-end target
 
 **Nudge**:
 A notification that prompts the user about one metric (or, later, a goal). At most one goes out a day.

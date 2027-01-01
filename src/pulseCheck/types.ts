@@ -1,4 +1,4 @@
-import { LogEntry, Metric } from '../types';
+import { LogEntry, Metric, MetricTimeframe } from '../types';
 
 export type NudgeRule = 'stalled' | 'nothing_yet' | 'milestone' | 'ahead' | 'why';
 export type NudgeAction = 'yes' | 'not_this_week';
@@ -56,15 +56,17 @@ export interface RuleContext {
   at: Date;
   /** Whether `at` is the first nudge time from now. Later ones assume nothing more gets logged. */
   isNextSlot: boolean;
-  /** Nudges about this metric that have already gone out. */
-  sent: PlannedNudge[];
+  /** Earlier nudges about this metric: ones that have gone out, and ones planned before `at`. */
+  earlier: PlannedNudge[];
 }
 
 export interface RuleDefinition {
   rule: NudgeRule;
+  /** The rule only looks at metrics with this timeframe. */
+  timeframe: MetricTimeframe;
   actions: NudgeAction[];
   /** At least four, built around the metric's stored name. */
-  wordings: ((metricName: string) => string)[];
+  wordings: ((metricName: string, facts: NudgeFacts) => string)[];
   /** The facts behind the nudge if the rule fires, otherwise null. */
   evaluate: (context: RuleContext) => NudgeFacts | null;
 }

@@ -14,7 +14,7 @@ BEGIN
   END IF;
   SELECT id INTO owner_id FROM auth.users;
 
-  FOREACH table_name IN ARRAY ARRAY['metrics', 'log_entries', 'nudges'] LOOP
+  FOREACH table_name IN ARRAY ARRAY['goals', 'metrics', 'log_entries', 'nudges'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
     EXECUTE format('DROP POLICY IF EXISTS owner_only ON public.%I', table_name);
     EXECUTE format(
@@ -42,7 +42,8 @@ WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', '
 ORDER BY 1;
 
 -- To undo:
---   GRANT ALL ON metrics, log_entries, nudges TO anon;
+--   GRANT ALL ON goals, metrics, log_entries, nudges TO anon;
+--   ALTER TABLE goals DISABLE ROW LEVEL SECURITY;
 --   ALTER TABLE metrics DISABLE ROW LEVEL SECURITY;
 --   ALTER TABLE log_entries DISABLE ROW LEVEL SECURITY;
 --   ALTER TABLE nudges DISABLE ROW LEVEL SECURITY;
