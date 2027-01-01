@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../index';
+import { useCollapsedSections } from '../../store/collapsedSections';
 import { MetricType, MetricTimeframe } from '../../types';
 import { createMetric } from '../../services/metrics';
 import { queryClient } from '../../services/queryClient';
@@ -74,7 +75,9 @@ export function AddMetricScreen({ navigation }: Props) {
           : undefined;
       await createMetric(name.trim(), type, timeframe, 'user', trimmedItems);
       queryClient.invalidateQueries({ queryKey: ['metrics'] });
-      navigation.navigate('Dashboard'); // not back to Settings, so the new metric is in view
+      // Not back to Settings, so the new metric is in view.
+      useCollapsedSections.getState().open(timeframe);
+      navigation.navigate('Dashboard');
     } catch (error) {
       logger.error('Failed to create metric. Please try again.', error, { name, type, timeframe, checklistItems });
       Alert.alert('Error', 'Could not create metric. Please try again.');

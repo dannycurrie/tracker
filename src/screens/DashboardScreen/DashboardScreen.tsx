@@ -12,17 +12,22 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../index';
 import { useMetrics } from '../../hooks/useMetrics';
-import { useGoals } from '../../hooks/useGoals';
 import { MetricCard } from '../../components/MetricCard/MetricCard';
+import { SectionHeader } from '../../components/SectionHeader/SectionHeader';
 import { OfflineBanner } from '../../components/OfflineBanner/OfflineBanner';
+import { useCollapsedSections } from '../../store/collapsedSections';
 import { Metric } from '../../types';
-import { GoalSection, groupByGoal } from '../../utils/goalSections';
+import { groupByPeriod } from '../../utils/periodSections';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
 export function DashboardScreen({ navigation }: Props) {
   const { metrics, isLoading } = useMetrics();
-  const goals = useGoals();
+  const collapsed = useCollapsedSections((s) => s.collapsed);
+  const sections = groupByPeriod(metrics).map((section) => ({
+    ...section,
+    data: collapsed[section.key] ? [] : section.metrics,
+  }));
 
   const renderItem = ({ item }: { item: Metric }) => (
     <TouchableOpacity
@@ -36,13 +41,6 @@ export function DashboardScreen({ navigation }: Props) {
       <MetricCard metric={item} />
     </TouchableOpacity>
   );
-
-  const renderSectionHeader = ({ section }: { section: GoalSection }) =>
-    section.title === null ? null : (
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {section.title}
-      </Text>
-    );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -70,10 +68,10 @@ export function DashboardScreen({ navigation }: Props) {
         </View>
       ) : (
         <SectionList
-          sections={groupByGoal(metrics, goals)}
+          sections={sections}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          renderSectionHeader={renderSectionHeader}
+          renderSectionHeader={({ section }) => <SectionHeader section={section} />}
           stickySectionHeadersEnabled={false}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -103,16 +101,6 @@ const styles = StyleSheet.create({
   iconBtnText: { fontSize: 20, color: '#555' },
   loader: { flex: 1 },
   list: { paddingVertical: 8 },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#888',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 4,
-  },
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   emptyTitle: { fontSize: 18, fontWeight: '600', color: '#555', marginBottom: 8 },
   emptySubtitle: { fontSize: 14, color: '#888', textAlign: 'center', lineHeight: 20 },

@@ -12,7 +12,7 @@ Tracker knows what the user does each week, but not what it's for. Metrics aren'
 
 ## Solution
 
-Metrics can belong to a goal, have a target, and run over a year. The metrics screen groups them by goal. Yearly totals and latest-number metrics take a typed amount. The pulse check marks every 10% of a yearly target.
+Metrics can belong to a goal, have a target, and run over a year. The metrics screen groups them by period. Yearly totals and latest-number metrics take a typed amount. The pulse check marks every 10% of a yearly target.
 
 Real goal names, targets and amounts live only in the database. This repo is public.
 
@@ -22,7 +22,7 @@ Real goal names, targets and amounts live only in the database. This repo is pub
 
 - A goal has a name, a year, a display order and the user's own reason for it (`why`).
 - A metric belongs to one goal at most. Goals are only edited in the database.
-- The metrics screen shows a section per goal, in display order, with its metrics in their own display order. Metrics without a goal go last, under "Other". Goals without metrics aren't shown. With no goals at all, the screen has no headings.
+- The metrics screen doesn't show goals; the plan view will.
 
 ### Metrics
 
@@ -37,6 +37,9 @@ Real goal names, targets and amounts live only in the database. This repo is pub
 
 ### Metrics screen
 
+- Metrics are grouped under "This week", "This month" and "This year", in that order, by timeframe. Each group is in display order, and groups without metrics aren't shown. This replaced grouping by goal on 2027-01-01.
+- Tapping a heading closes or opens its group. All start open, any number can be open, and the device remembers which are closed. A closed heading says if a timer is running inside.
+- Adding a metric opens its group.
 - The add button moves to Settings as "Add metric", which also offers Yearly and Latest number.
 - Yearly counts and `latest` metrics take a typed amount. Weekly and monthly counts keep "+ Add".
 - Existing metrics look the same as before.
