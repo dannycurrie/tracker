@@ -24,6 +24,22 @@ _Avoid_: Log, record, event
 One run of a timer, from start to stop, on a timed or pomodoro metric.
 _Avoid_: Run, interval
 
+**Goal**:
+Something the user aims for in a given year, with their reason for it. A goal groups metrics; it isn't one.
+_Avoid_: Objective, aim
+
+**Target**:
+The value a metric aims for in each of its periods; for a yearly metric, by the end of the year. Quarter-end targets are interim targets for a yearly metric.
+_Avoid_: Goal
+
+**Nudge**:
+A notification that prompts the user about one metric (or, later, a goal). At most one goes out a day.
+_Avoid_: Reminder, alert, pulse check
+
+**Follow-up**:
+A single later reminder the user asks for by answering "yes" to a nudge. It isn't a nudge and doesn't count towards the daily limit.
+_Avoid_: Second nudge, reminder
+
 **Pomodoro**:
 One complete 25-minute stretch within a session. A session holds zero or more pomodoros; time beyond the last complete one doesn't count.
 _Avoid_: Block, tomato, sprint
