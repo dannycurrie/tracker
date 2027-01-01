@@ -1,6 +1,6 @@
 # 02: First nudge: Nothing yet
 
-**What to build:** The first nudge, end to end. For an active weekly metric with nudges switched on, from Wednesday onwards, if nothing has been logged this week, the user gets one nudge at 17:30 naming the metric. The app schedules the next seven days on the device, each as if nothing more gets logged (ADR 0002). Adding, deleting or uploading an entry (from the offline queue), or bringing the app to the foreground, recalculates and replaces only the pulse check notifications. Tapping the nudge opens that metric's log screen. There are no buttons yet. Spec: `prds/012-pulse-check.md`.
+**What to build:** The first nudge, end to end. For an active weekly metric with nudges switched on, from Wednesday onwards, if nothing has been logged this week, the user gets one nudge at 17:30 naming the metric. The app schedules the next seven days on the device, each as if nothing more gets logged (ADR 0002). Adding, deleting or uploading an entry (from the offline queue), or bringing the app to the foreground, recalculates and replaces only the pulse check notifications. Tapping the nudge opens the screen where that metric is logged: its checklist, or the dashboard for other types. There are no buttons yet. Spec: `prds/012-pulse-check.md`.
 
 **Blocked by:** 01: Shared period value and root test runner
 

@@ -29,6 +29,8 @@ export const stalled: RuleDefinition = {
     const lastWeek = total(1);
     const weekBeforeLast = total(2);
     const isWeak = (value: number) => value < usual / 2;
+    // Already recovering, so there's nothing to ask about.
+    if (!isWeak(total(0))) return null;
     return isWeak(lastWeek) && isWeak(weekBeforeLast) ? { lastWeek, weekBeforeLast, usual } : null;
   },
 };

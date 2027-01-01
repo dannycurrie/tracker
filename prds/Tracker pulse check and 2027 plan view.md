@@ -37,7 +37,7 @@ When several rules match, send the highest in this table.
 
 | Priority | Rule | Fires when | Example |
 | --- | --- | --- | --- |
-| 1 | Stalled | Each of the last two complete weeks is under half the average of the four weeks before them | “No feedback given in two weeks. Who could you give some to tomorrow?” |
+| 1 | Stalled | Each of the last two complete weeks is under half the average of the four weeks before them, and this week hasn't reached half of it yet | “No feedback given in two weeks. Who could you give some to tomorrow?” |
 | 2 | Nothing yet | Nothing logged this week, Wednesday onwards | “You haven’t logged any homework time this week. Can you make time after work tonight?” |
 | 3 | Milestone | A yearly total passes a set mark (needs phase 3) | “You’ve invested £X this year already. Great progress.” |
 | 4 | Ahead | This week’s total has passed last week’s, and last week’s wasn’t zero | “You’ve logged more reading time this week than last week already!” |

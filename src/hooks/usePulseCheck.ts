@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { openMetricLog } from '../navigation/navigationRef';
+import { openWhereLogged } from '../navigation/navigationRef';
 import { onEntryChange } from '../services/entryEvents';
 import { answerNudge, handleEntryChange } from '../services/pulseCheck';
 import { onPulseCheckResponse } from '../services/pulseCheckNotifications';
@@ -14,7 +14,7 @@ export function usePulseCheck(): void {
     const stopResponses = onPulseCheckResponse((response) => {
       const { action, rule, metricId, metricType } = response;
       if (action && rule) answerNudge({ ...response, action, rule }, metricType);
-      openMetricLog(metricId, metricType);
+      openWhereLogged(metricId, metricType);
     });
 
     return () => {

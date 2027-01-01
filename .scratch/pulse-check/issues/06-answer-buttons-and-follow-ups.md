@@ -5,7 +5,7 @@
 - **Not this week** silences every rule for that metric until Monday 00:00.
 - Logging against the metric cancels its pending follow-up.
 - Follow-ups don't count towards the daily limit. They have about four rotating wordings and no buttons.
-- Both buttons, and tapping a nudge or follow-up, open that metric's log screen. This works whether the app is closed, in the background or open.
+- Both buttons, and tapping a nudge or follow-up, open the screen where that metric is logged: its checklist, or the dashboard for other types. This works whether the app is closed, in the background or open.
 
 Spec: `prds/012-pulse-check.md`.
 

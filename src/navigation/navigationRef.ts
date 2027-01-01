@@ -6,10 +6,15 @@ export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 let waiting: (() => void) | null = null;
 
-/** Opens a metric's log screen, once navigation is ready if the app is still starting. */
-export function openMetricLog(metricId: string, type: MetricType): void {
-  const open = () =>
-    navigationRef.navigate(type === 'checklist' ? 'Checklist' : 'MetricLog', { metricId });
+/**
+ * Opens the screen where a metric is logged: its checklist, or the dashboard for other types.
+ * Waits for navigation to be ready if the app is still starting.
+ */
+export function openWhereLogged(metricId: string, type: MetricType): void {
+  const open = () => {
+    if (type === 'checklist') navigationRef.navigate('Checklist', { metricId });
+    else navigationRef.navigate('Dashboard');
+  };
   if (navigationRef.isReady()) open();
   else waiting = open;
 }

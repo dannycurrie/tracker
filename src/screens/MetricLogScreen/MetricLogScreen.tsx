@@ -16,7 +16,7 @@ import { useMetrics } from '../../hooks/useMetrics';
 import { usePeriodLogEntries } from '../../hooks/usePeriodLogEntries';
 import { deleteLogEntry } from '../../services/logEntries';
 import { formatPeriodLabel } from '../../utils/periods';
-import { LogEntry, Metric, MetricType } from '../../types';
+import { LogEntry, MetricType } from '../../types';
 import { formatPomodoros } from '../../utils/pomodoro';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MetricLog'>;
@@ -57,13 +57,9 @@ export function MetricLogScreen({ route, navigation }: Props) {
   const { metrics } = useMetrics();
   const metric = metrics.find((m) => m.id === metricId);
 
-  // Metrics are still loading when a nudge launches the app straight to this screen.
-  if (!metric) return null;
-  return <MetricLog metric={metric} navigation={navigation} />;
-}
+  const { entries, isLoading } = usePeriodLogEntries(metric!);
 
-function MetricLog({ metric, navigation }: { metric: Metric; navigation: Props['navigation'] }) {
-  const { entries, isLoading } = usePeriodLogEntries(metric);
+  if (!metric) return null;
 
   const handleDelete = (entry: LogEntry) => {
     Alert.alert('Delete entry', 'Remove this log entry?', [
@@ -71,7 +67,7 @@ function MetricLog({ metric, navigation }: { metric: Metric; navigation: Props['
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => deleteLogEntry(entry.id, metric.id),
+        onPress: () => deleteLogEntry(entry.id, metricId),
       },
     ]);
   };

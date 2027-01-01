@@ -20,7 +20,7 @@ Once a day at 17:30, the app may send one nudge about one metric. It's chosen by
 ### Which nudge I get
 
 1. As the user, I want at most one nudge a day, so that nudges stay worth reading.
-2. As the user, I want a nudge when a metric has stalled (each of the last two complete weeks under half the average of the four weeks before them), so that I notice a slide before it becomes the new normal.
+2. As the user, I want a nudge when a metric has stalled (each of the last two complete weeks under half the average of the four weeks before them), so that I notice a slide before it becomes the new normal. It should stay quiet once this week reaches half my usual, so that I'm not chased when I've already recovered.
 3. As the user, I want a nudge from Wednesday onwards when nothing has been logged against a metric this week, so that I still have time to recover the week.
 4. As the user, I want a nudge when this week's total has already passed last week's, provided last week's wasn't zero, so that progress gets noticed as well as slippage.
 5. As the user, I want a stalled metric to take priority over one with nothing logged yet, and both to take priority over an Ahead nudge, so that the most important message wins.
@@ -54,7 +54,7 @@ Once a day at 17:30, the app may send one nudge about one metric. It's chosen by
 27. As the user, I want follow-ups not to count towards the daily limit, so that saying yes doesn't cost me the next day's nudge.
 28. As the user, I want the follow-up to have a few rotating wordings and no buttons, so that it's a gentle check rather than another decision.
 29. As the user, I want both buttons to work whether the app is closed, in the background or open, so that I can answer from the lock screen.
-30. As the user, I want tapping a nudge or a follow-up, or either button, to open that metric's log screen, so that I can log straight away.
+30. As the user, I want tapping a nudge or a follow-up, or either button, to open the screen where that metric is logged: its checklist, or the dashboard for other types, so that I can log straight away.
 31. As the user, I want Milestone and Ahead nudges to have no buttons, so that good news doesn't ask for anything.
 
 ### Permission, history and modes
@@ -108,7 +108,7 @@ interface NudgeProposal {
   - Writes are upserts on an id generated on the device, so they work offline and are safe to repeat.
   - In local mode the rows go to `localDb`.
   - Writes happen on the next foreground or on an answer, so rows land late (see ADR 0002).
-- **Navigation.** A notification or action response opens that metric's log screen.
+- **Navigation.** A notification or action response opens the screen where that metric is logged: its checklist, or the dashboard for other types. The log screen can't add entries.
 
 ### Constants
 

@@ -66,8 +66,10 @@ describe('planNudges: Stalled', () => {
     expect(planned.filter((n) => n.sendAt < '2026-10-19')).toEqual([]);
   });
 
-  it('ignores what has been logged so far this week', () => {
-    expect(firstRule({ now: NOW, entries: weekly([...STALLED, 50]) })).toBe('stalled');
+  it('stays quiet once this week has reached half the usual level', () => {
+    // Above last week's 4, so Ahead takes its place instead of being blocked.
+    expect(firstRule({ now: NOW, entries: weekly([...STALLED, 4.9]) })).toBe('stalled');
+    expect(firstRule({ now: NOW, entries: weekly([...STALLED, 5]) })).toBe('ahead');
   });
 });
 
@@ -86,7 +88,7 @@ describe('planNudges: Stalled guards', () => {
 
   it('needs a usual level above zero', () => {
     expect(plan({ now: '2026-10-12T09:00', entries: weekly([0, 0, 0, 0, 0, 0, 1]) })).toEqual([]);
-    const barelyUsed = weekly([0, 0, 0, 1, 0, 0, 1]);
+    const barelyUsed = weekly([0, 0, 0, 1, 0, 0]);
     expect(plan({ now: '2026-10-12T09:00', entries: barelyUsed })[0]).toMatchObject({
       rule: 'stalled',
       facts: { usual: 0.25 },
@@ -177,12 +179,10 @@ describe('planNudges: Stalled week boundaries', () => {
     expect(planned[0].facts).toEqual({ lastWeek: 2, weekBeforeLast: 3, usual: 10 });
   });
 
-  it('stops on Monday when this week has recovered', () => {
+  it('does not come back on Monday when this week recovered', () => {
     const planned = plan({ now: '2026-10-16T09:00', entries: weekly([...STALLED, 10]) });
     expect(summarise(planned)).toEqual([
-      'Fri 16 17:30 reading stalled',
-      'Sat 17 17:30 reading stalled',
-      'Sun 18 17:30 reading stalled',
+      'Fri 16 17:30 reading ahead',
       'Wed 21 17:30 reading nothing_yet',
       'Thu 22 17:30 reading nothing_yet',
     ]);
