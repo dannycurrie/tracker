@@ -71,7 +71,7 @@ Copy `.env.example` to `.env` for local work. In Vercel, these are set for **Pro
 | Var | Purpose |
 |---|---|
 | `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SECRET_KEY` | Secret key. The DB has no RLS, and the server reads every row. |
+| `SUPABASE_SECRET_KEY` | Secret key. It bypasses RLS, so the server reads every row. |
 | `API_KEY` | Bearer token for callers, at least 32 characters (`openssl rand -base64 32`) |
 | `USER_TZ` | IANA timezone periods are computed in, e.g. `Europe/London` |
 

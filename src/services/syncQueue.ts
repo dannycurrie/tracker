@@ -5,16 +5,20 @@ import { queryClient } from './queryClient';
 import { logger } from './logger';
 import { announceEntryChange } from './entryEvents';
 
+/**
+ * Uploads queued changes. Each one stays queued until it has been uploaded, so closing the app
+ * part-way loses nothing. Uploading one twice is harmless.
+ */
 export async function drainQueue(): Promise<void> {
   if (isLocalMode) return;
 
-  const entries = useOfflineQueue.getState().dequeueAll();
-  const deleteIds = useOfflineQueue.getState().dequeueAllDeletions();
+  const { queue: entries, pendingDeletes: deleteIds, remove, removeDeletion } =
+    useOfflineQueue.getState();
 
   if (entries.length === 0 && deleteIds.length === 0) return;
 
-  const failedEntries: typeof entries = [];
-  const failedDeleteIds: string[] = [];
+  let inserted = 0;
+  let deleted = 0;
 
   for (const entry of entries) {
     try {
@@ -29,9 +33,10 @@ export async function drainQueue(): Promise<void> {
         { onConflict: 'id', ignoreDuplicates: true }
       );
       if (error) throw error;
+      remove(entry.id);
+      inserted++;
     } catch (err) {
       logger.error('Failed to sync log entry', err, { entryId: entry.id, metricId: entry.metric_id });
-      failedEntries.push(entry);
     }
   }
 
@@ -39,24 +44,17 @@ export async function drainQueue(): Promise<void> {
     try {
       const { error } = await supabase!.from('log_entries').delete().eq('id', id);
       if (error) throw error;
+      removeDeletion(id);
+      deleted++;
     } catch (err) {
       logger.error('Failed to sync log entry deletion', err, { id });
-      failedDeleteIds.push(id);
     }
   }
 
-  if (failedEntries.length > 0) {
-    logger.info('Re-enqueuing failed sync entries', { count: failedEntries.length });
-    for (const entry of failedEntries) useOfflineQueue.getState().enqueue(entry);
-  }
-  if (failedDeleteIds.length > 0) {
-    logger.info('Re-enqueuing failed deletions', { count: failedDeleteIds.length });
-    for (const id of failedDeleteIds) useOfflineQueue.getState().enqueueDeletion(id);
-  }
-
   logger.info('Offline queue drained', {
-    inserted: entries.length - failedEntries.length,
-    deleted: deleteIds.length - failedDeleteIds.length,
+    inserted,
+    deleted,
+    failed: entries.length + deleteIds.length - inserted - deleted,
   });
 
   queryClient.invalidateQueries({ queryKey: ['periodEntries'] });
