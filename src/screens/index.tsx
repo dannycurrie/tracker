@@ -1,5 +1,6 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { PlanScreen } from './PlanScreen/PlanScreen';
 import { DashboardScreen } from './DashboardScreen/DashboardScreen';
 import { AddMetricScreen } from './AddMetricScreen/AddMetricScreen';
 import { SettingsScreen } from './SettingsScreen/SettingsScreen';
@@ -7,7 +8,9 @@ import { MetricLogScreen } from './MetricLogScreen/MetricLogScreen';
 import { ChecklistScreen } from './ChecklistScreen/ChecklistScreen';
 
 export type RootStackParamList = {
-  Dashboard: undefined;
+  Plan: undefined;
+  /** The metrics screen: every metric, or only one goal's. */
+  Dashboard: { goalId: string } | undefined;
   AddMetric: undefined;
   Settings: undefined;
   MetricLog: { metricId: string };
@@ -20,8 +23,9 @@ export function RootStack() {
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
-      initialRouteName="Dashboard"
+      initialRouteName="Plan"
     >
+      <Stack.Screen name="Plan" component={PlanScreen} />
       <Stack.Screen name="Dashboard" component={DashboardScreen} />
       <Stack.Screen name="AddMetric" component={AddMetricScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />

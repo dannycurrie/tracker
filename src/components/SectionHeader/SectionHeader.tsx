@@ -6,11 +6,13 @@ import { PeriodSection } from '../../utils/periodSections';
 
 interface SectionHeaderProps {
   section: PeriodSection;
+  /** False when every section has to stay open. */
+  canCollapse: boolean;
 }
 
 /** Opens and closes its section. While closed, it says if a timer is running inside. */
-export function SectionHeader({ section }: SectionHeaderProps) {
-  const isCollapsed = useCollapsedSections((s) => !!s.collapsed[section.key]);
+export function SectionHeader({ section, canCollapse }: SectionHeaderProps) {
+  const isCollapsed = useCollapsedSections((s) => canCollapse && !!s.collapsed[section.key]);
   const toggle = useCollapsedSections((s) => s.toggle);
   const hasTimer = useTimerStore((s) => section.metrics.some((m) => !!s.timers[m.id]));
   const note = isCollapsed && hasTimer ? 'Timer running' : null;
@@ -19,8 +21,9 @@ export function SectionHeader({ section }: SectionHeaderProps) {
     <TouchableOpacity
       style={styles.header}
       onPress={() => toggle(section.key)}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: !isCollapsed }}
+      disabled={!canCollapse}
+      accessibilityRole={canCollapse ? 'button' : 'header'}
+      accessibilityState={canCollapse ? { expanded: !isCollapsed } : undefined}
       accessibilityLabel={[section.title, `${section.metrics.length} metrics`, note]
         .filter(Boolean)
         .join(', ')}
@@ -28,7 +31,9 @@ export function SectionHeader({ section }: SectionHeaderProps) {
       <Text style={styles.title}>{section.title}</Text>
       {note && <Text style={styles.note}>{note}</Text>}
       <Text style={styles.count}>{section.metrics.length}</Text>
-      <Text style={[styles.chevron, !isCollapsed && styles.chevronOpen]}>›</Text>
+      {canCollapse && (
+        <Text style={[styles.chevron, !isCollapsed && styles.chevronOpen]}>›</Text>
+      )}
     </TouchableOpacity>
   );
 }

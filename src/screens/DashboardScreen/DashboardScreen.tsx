@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../index';
+import { useGoals } from '../../hooks/useGoals';
 import { useMetrics } from '../../hooks/useMetrics';
+import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
 import { MetricCard } from '../../components/MetricCard/MetricCard';
 import { SectionHeader } from '../../components/SectionHeader/SectionHeader';
 import { OfflineBanner } from '../../components/OfflineBanner/OfflineBanner';
@@ -21,12 +23,16 @@ import { groupByPeriod } from '../../utils/periodSections';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
-export function DashboardScreen({ navigation }: Props) {
+export function DashboardScreen({ navigation, route }: Props) {
+  useRefreshOnForeground();
   const { metrics, isLoading } = useMetrics();
+  const { goals } = useGoals();
+  const goal = goals.find((g) => g.id === route.params?.goalId);
+  const shown = goal ? metrics.filter((m) => m.goal_id === goal.id) : metrics;
   const collapsed = useCollapsedSections((s) => s.collapsed);
-  const sections = groupByPeriod(metrics).map((section) => ({
+  const sections = groupByPeriod(shown).map((section) => ({
     ...section,
-    data: collapsed[section.key] ? [] : section.metrics,
+    data: !goal && collapsed[section.key] ? [] : section.metrics,
   }));
 
   const renderItem = ({ item }: { item: Metric }) => (
@@ -48,7 +54,26 @@ export function DashboardScreen({ navigation }: Props) {
       <OfflineBanner />
 
       <View style={styles.header}>
-        <Text style={styles.title}>My Metrics</Text>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.navigate('Plan')}
+          accessibilityRole="button"
+          accessibilityLabel="Back to plan"
+        >
+          <Text style={styles.backBtnText}>‹</Text>
+        </TouchableOpacity>
+        <Text style={styles.title} numberOfLines={1}>
+          {goal ? goal.name : 'My Metrics'}
+        </Text>
+        {goal && (
+          <TouchableOpacity
+            style={styles.showAllBtn}
+            onPress={() => navigation.navigate('Dashboard')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.showAllBtnText}>Show all</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => navigation.navigate('Settings')}
@@ -71,7 +96,7 @@ export function DashboardScreen({ navigation }: Props) {
           sections={sections}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          renderSectionHeader={({ section }) => <SectionHeader section={section} />}
+          renderSectionHeader={({ section }) => <SectionHeader section={section} canCollapse={!goal} />}
           stickySectionHeadersEnabled={false}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -88,7 +113,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -96,7 +120,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#ddd',
   },
-  title: { fontSize: 22, fontWeight: '700', color: '#111' },
+  backBtn: { minWidth: 32, minHeight: 32, justifyContent: 'center' },
+  backBtnText: { fontSize: 32, lineHeight: 34, color: '#007AFF' },
+  showAllBtn: { padding: 6 },
+  showAllBtnText: { fontSize: 16, color: '#007AFF' },
+  title: { flex: 1, fontSize: 22, fontWeight: '700', color: '#111' },
   iconBtn: { padding: 6 },
   iconBtnText: { fontSize: 20, color: '#555' },
   loader: { flex: 1 },
