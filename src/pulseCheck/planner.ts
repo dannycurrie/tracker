@@ -2,6 +2,7 @@ import { LogEntry, Metric } from '../types';
 import { rules } from './rules';
 import { hasMilestones } from './rules/milestone';
 import { NudgeProposal, NudgeState, PlannedNudge, RuleDefinition } from './types';
+import { isWhyDay, planWhyNudge, WHY_TIME, WhyInput } from './why';
 import { nextWording } from './wordings';
 
 export const NUDGE_TIME = { hours: 17, minutes: 30 };
@@ -14,6 +15,7 @@ export interface PlanInput {
    * For yearly ones, entries for the current year.
    */
   entries: LogEntry[];
+  why?: WhyInput;
   state: NudgeState;
   /** Days and weeks are in the device's timezone, like the rest of the app. */
   now: Date;
@@ -33,20 +35,34 @@ export function canBeNudged(metric: Metric): boolean {
 
 /**
  * Plans the nudges for today, unless today's has gone out or its time has passed, and the next six
- * days, each as if nothing more gets logged. Returns pending nudges only, in date order.
+ * days, each as if nothing more gets logged. Monday's is a why nudge, if there's one to send.
+ * Returns pending nudges only, in date order.
  */
-export function planNudges({ metrics, entries, state, now }: PlanInput): PlannedNudge[] {
+export function planNudges({ metrics, entries, why, state, now }: PlanInput): PlannedNudge[] {
   const sent: PlannedNudge[] = state.nudges.filter((n) => new Date(n.sendAt) <= now);
   const eligible = metrics.filter(canBeNudged).sort((a, b) => a.display_order - b.display_order);
-  const slots = upcomingSlots(now, sent);
   const plan: PlannedNudge[] = [];
+  let isNextSlot = true;
 
-  for (const at of slots) {
-    const audible = eligible.filter((m) => !isSilenced(m.id, state, at));
+  for (const day of openDays(now, sent)) {
     const earlier = [...sent, ...plan];
-    const candidates = proposeAll(audible, entries, earlier, at, at === slots[0]);
+    const whyAt = atTime(day, WHY_TIME);
+    if (why && isWhyDay(day) && whyAt > now) {
+      const whyNudge = planWhyNudge(why, metrics, entries, earlier, whyAt);
+      if (whyNudge) {
+        plan.push(whyNudge);
+        isNextSlot = false;
+        continue;
+      }
+    }
+
+    const at = atTime(day, NUDGE_TIME);
+    if (at <= now) continue;
+    const audible = eligible.filter((m) => !isSilenced(m.id, state, at));
+    const candidates = proposeAll(audible, entries, earlier, at, isNextSlot);
     const chosen = choose(candidates, earlier, at);
     if (chosen) plan.push(withWording(chosen, earlier));
+    isNextSlot = false;
   }
   return plan;
 }
@@ -56,16 +72,20 @@ function isSilenced(metricId: string, state: NudgeState, at: Date): boolean {
   return until !== undefined && at < new Date(until);
 }
 
-function upcomingSlots(now: Date, sent: PlannedNudge[]): Date[] {
-  const slots: Date[] = [];
-  for (let day = 0; day < PLAN_DAYS; day++) {
-    const at = new Date(now);
-    at.setDate(now.getDate() + day);
-    at.setHours(NUDGE_TIME.hours, NUDGE_TIME.minutes, 0, 0);
-    const alreadySent = sent.some((n) => isSameDay(new Date(n.sendAt), at));
-    if (at > now && !alreadySent) slots.push(at);
-  }
-  return slots;
+/** Today and the next six days, leaving out any that has had its nudge. */
+function openDays(now: Date, sent: PlannedNudge[]): Date[] {
+  const days = Array.from({ length: PLAN_DAYS }, (_, i) => {
+    const day = new Date(now);
+    day.setDate(now.getDate() + i);
+    return day;
+  });
+  return days.filter((day) => !sent.some((n) => isSameDay(new Date(n.sendAt), day)));
+}
+
+function atTime(day: Date, { hours, minutes }: { hours: number; minutes: number }): Date {
+  const at = new Date(day);
+  at.setHours(hours, minutes, 0, 0);
+  return at;
 }
 
 /** Every rule that fires for every metric, best first: by rule priority, then display order. */

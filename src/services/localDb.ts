@@ -1,5 +1,5 @@
 import { createKV } from '../utils/storage';
-import { EntryValue, Goal, Metric, LogEntry, MetricType, MetricTimeframe, MetricSource, PendingLogEntry } from '../types';
+import { EntryValue, Goal, Metric, LogEntry, MetricType, MetricTimeframe, MetricSource, PendingLogEntry, WhyMessage } from '../types';
 import { NudgeRow } from '../pulseCheck/history';
 import { getPeriodWindow } from '../utils/periods';
 import { stableChecklistItemId } from '../utils/checklist';
@@ -9,6 +9,7 @@ const storage = createKV('local-db');
 const METRICS_KEY = 'local:metrics';
 const ENTRIES_KEY = 'local:log_entries';
 const NUDGES_KEY = 'local:nudges';
+const WHY_SENT_KEY = 'local:why_sent';
 const SEEDED_KEY = 'local:seeded';
 
 function hoursAgo(h: number): string {
@@ -26,9 +27,21 @@ const MOCK_GOALS: Goal[] = ['finances', 'thinking', 'career', 'family', 'communi
     name: `Mock ${name}`,
     year: new Date().getFullYear(),
     display_order: i,
-    why: i === 0 ? 'A mock reason.' : null,
+    why: i < 2 ? 'A mock reason.' : null,
+    nudges_enabled: i < 2,
   })
 );
+
+function mockWhyMessage(id: string, goalId: string, message: string, metricId: string | null = null): WhyMessage {
+  const kind = metricId ? 'recent_progress' : 'any_time';
+  return { id, goal_id: goalId, why: 'A mock reason.', kind, metric_id: metricId, message, created_at: '2027-01-01T06:00:00Z', sent_at: null };
+}
+
+const MOCK_WHY_MESSAGES: WhyMessage[] = [
+  mockWhyMessage('mock-why-1', 'mock-goal-1', 'A mock message about why finances matter.'),
+  mockWhyMessage('mock-why-2', 'mock-goal-2', 'A mock message about why thinking matters.'),
+  mockWhyMessage('mock-why-3', 'mock-goal-2', 'Reading last week: {amount}. A mock reason it matters.', 'mock-2'),
+];
 
 function buildSeedMetrics(): Metric[] {
   return [
@@ -113,6 +126,12 @@ function writeEntries(entries: LogEntry[]): void {
   storage.set(ENTRIES_KEY, JSON.stringify(entries));
 }
 
+/** When each mock why message was sent, by id. */
+function readWhySent(): Record<string, string> {
+  const raw = storage.getString(WHY_SENT_KEY);
+  return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+}
+
 export const localDb = {
   fetchMetrics(): Metric[] {
     return readMetrics();
@@ -120,6 +139,15 @@ export const localDb = {
 
   fetchGoals(): Goal[] {
     return MOCK_GOALS;
+  },
+
+  fetchWhyMessages(): WhyMessage[] {
+    const sent = readWhySent();
+    return MOCK_WHY_MESSAGES.map((m) => ({ ...m, sent_at: sent[m.id] ?? null }));
+  },
+
+  markWhyMessageSent(id: string, sentAt: string): void {
+    storage.set(WHY_SENT_KEY, JSON.stringify({ ...readWhySent(), [id]: sentAt }));
   },
 
   createMetric(name: string, type: MetricType, timeframe: MetricTimeframe, source: MetricSource = 'user', checklistItems?: string[]): Metric {

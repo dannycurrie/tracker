@@ -103,8 +103,21 @@ Copy `.env.example` to `.env` for local work. In Vercel, these are set for **Pro
 | `SUPABASE_SECRET_KEY` | Secret key. It bypasses RLS, so the server reads every row. |
 | `API_KEY` | Bearer token for callers, at least 32 characters (`openssl rand -base64 32`) |
 | `USER_TZ` | IANA timezone periods are computed in, e.g. `Europe/London` |
+| `ANTHROPIC_API_KEY` | For the monthly why messages job only. The Metrics API works without it. |
 
 To rotate `API_KEY`, change it in Vercel and redeploy.
+
+## Why messages job
+
+`api/why-messages.ts` runs at 06:00 on the 1st of each month. It asks Claude for short messages about why each goal matters and stores them in `why_messages` for the app to send. See `prds/017-why-nudges.md`.
+
+It's a private function that only Vercel's scheduler can call, so it has no URL. To run it now, from `server/`:
+
+```sh
+npx vercel schedules invoke why-messages
+```
+
+It's safe to run again: it only tops up goals that are short of messages. The log shows how many were added, removed and rejected, but never their text. It fails if Claude declines or the key is missing, and messages already stored are kept.
 
 ## Development
 

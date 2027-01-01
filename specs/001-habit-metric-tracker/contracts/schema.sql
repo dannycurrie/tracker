@@ -29,7 +29,8 @@ CREATE TABLE goals (
   year          INTEGER      NOT NULL,
   display_order INTEGER      NOT NULL DEFAULT 0,
   why           TEXT,        -- the user's own reason for the goal
-  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  nudges_enabled BOOLEAN     NOT NULL DEFAULT false -- 017: whether its why nudges may be sent
 );
 
 CREATE TABLE metrics (
@@ -75,6 +76,20 @@ CREATE TABLE nudges (
   response     TEXT         CHECK (response IN ('yes', 'not_this_week')), -- null: not answered
   responded_at TIMESTAMPTZ,
   created_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- 017: why nudges that Claude has written. The monthly job adds them, and the
+-- app sets sent_at. See prds/017-why-nudges.md.
+CREATE TABLE why_messages (
+  id         UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  goal_id    UUID         NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  why        TEXT         NOT NULL, -- the goal's reason when this was written
+  kind       TEXT         NOT NULL CHECK (kind IN ('any_time', 'recent_progress')),
+  metric_id  UUID         REFERENCES metrics(id) ON DELETE CASCADE, -- the metric whose progress it mentions
+  message    TEXT         NOT NULL UNIQUE CHECK (char_length(message) > 0), -- may hold one {amount}
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  sent_at    TIMESTAMPTZ, -- null: not used yet
+  CONSTRAINT why_messages_progress_has_metric CHECK ((kind = 'recent_progress') = (metric_id IS NOT NULL))
 );
 
 -- ============================================================

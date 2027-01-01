@@ -27,6 +27,21 @@ export interface Goal {
   year: number;
   display_order: number;
   why: string | null;
+  nudges_enabled?: boolean; // whether its why nudges may be sent; missing on rows cached before the column existed
+}
+
+export type WhyMessageKind = 'any_time' | 'recent_progress';
+
+/** A why nudge that Claude has written ahead of time. */
+export interface WhyMessage {
+  id: string;
+  goal_id: string;
+  why: string; // the goal's reason when this was written
+  kind: WhyMessageKind;
+  metric_id: string | null; // the metric whose progress it mentions; null for any time
+  message: string; // a recent progress one may hold one {amount}
+  created_at: string;
+  sent_at: string | null;
 }
 
 export interface LogEntry {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -18,11 +18,29 @@ import { useMetrics } from '../../hooks/useMetrics';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
 import { getPlanGoals } from '../../utils/planGoals';
 
+const HIGHLIGHT_MS = 4000;
+
 type Props = NativeStackScreenProps<RootStackParamList, 'Plan'>;
 
 /** The home screen: progress against each of the year's goals. Nothing is edited here. */
-export function PlanScreen({ navigation }: Props) {
+export function PlanScreen({ navigation, route }: Props) {
   useRefreshOnForeground();
+  const highlightedId = route.params?.goalId;
+  const list = useRef<ScrollView>(null);
+  const cardTops = useRef<Record<string, number>>({});
+
+  const scrollToGoal = (goalId: string) => {
+    const y = cardTops.current[goalId];
+    if (y !== undefined) list.current?.scrollTo({ y, animated: true });
+  };
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    scrollToGoal(highlightedId); // does nothing if the cards aren't there yet; onLayout then does it
+    const timer = setTimeout(() => navigation.setParams({ goalId: undefined }), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlightedId, navigation]);
+
   const { metrics, isLoading: isLoadingMetrics, error: metricsError } = useMetrics();
   const { goals, isLoading: isLoadingGoals, isError: isGoalsError } = useGoals();
 
@@ -56,11 +74,20 @@ export function PlanScreen({ navigation }: Props) {
           <Text style={styles.emptySubtitle}>Your metrics are still there: tap Metrics.</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={list}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+        >
           {planGoals.map((planGoal) => (
             <GoalCard
               key={planGoal.goal.id}
               planGoal={planGoal}
+              isHighlighted={planGoal.goal.id === highlightedId}
+              onLayout={({ nativeEvent }) => {
+                cardTops.current[planGoal.goal.id] = nativeEvent.layout.y;
+                if (planGoal.goal.id === highlightedId) scrollToGoal(planGoal.goal.id);
+              }}
               onPress={() => navigation.navigate('Dashboard', { goalId: planGoal.goal.id })}
             />
           ))}
