@@ -20,22 +20,28 @@ function daysAgo(d: number): string {
 }
 
 // Goals are only set in the DB, so these are fixed.
-const MOCK_GOALS: Goal[] = [
-  { id: 'mock-goal-1', name: 'Mock finances', year: new Date().getFullYear(), display_order: 0, why: 'A mock reason.' },
-  { id: 'mock-goal-2', name: 'Mock thinking', year: new Date().getFullYear(), display_order: 1, why: null },
-];
+const MOCK_GOALS: Goal[] = ['finances', 'thinking', 'career', 'family', 'communication', 'creative'].map(
+  (name, i) => ({
+    id: `mock-goal-${i + 1}`,
+    name: `Mock ${name}`,
+    year: new Date().getFullYear(),
+    display_order: i,
+    why: i === 0 ? 'A mock reason.' : null,
+  })
+);
 
 function buildSeedMetrics(): Metric[] {
   return [
     { id: 'mock-1', name: 'Cups of coffee', type: 'cumulative', timeframe: 'weekly',  source: 'user', display_order: 0, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
     { id: 'mock-2', name: 'Reading',         type: 'timed',       timeframe: 'weekly',  source: 'user', display_order: 1, created_at: hoursAgo(72), checklist_items: null, status: 'active', goal_id: 'mock-goal-2', target: 120 },
     { id: 'mock-3', name: 'Sleep quality',   type: 'average',     timeframe: 'monthly', source: 'user', display_order: 2, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
-    { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'], status: 'active' },
-    { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null, status: 'active' },
+    { id: 'mock-4', name: 'Morning Routine', type: 'checklist',   timeframe: 'weekly',  source: 'user', display_order: 3, created_at: hoursAgo(72), checklist_items: ['Workout', 'Vitamins', 'Cold shower', 'Meditation'], status: 'active', goal_id: 'mock-goal-4' },
+    { id: 'mock-5', name: 'Deep work',       type: 'pomodoro',    timeframe: 'weekly',  source: 'user', display_order: 4, created_at: hoursAgo(72), checklist_items: null, status: 'active', goal_id: 'mock-goal-2' },
     { id: 'mock-6', name: 'Old habit',       type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 5, created_at: hoursAgo(72), checklist_items: null, status: 'inactive' }, // hidden
-    { id: 'mock-7', name: 'Feedback given',  type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 6, created_at: daysAgo(70), checklist_items: null, status: 'active', nudges_enabled: true }, // slipped: nudges
+    { id: 'mock-7', name: 'Feedback given',  type: 'cumulative',  timeframe: 'weekly',  source: 'user', display_order: 6, created_at: daysAgo(70), checklist_items: null, status: 'active', nudges_enabled: true, goal_id: 'mock-goal-5', target: 3 }, // slipped: nudges
     { id: 'mock-8', name: 'Mock savings',    type: 'cumulative',  timeframe: 'yearly',  source: 'user', display_order: 7, created_at: daysAgo(400), checklist_items: null, status: 'active', nudges_enabled: true, goal_id: 'mock-goal-1', target: 1000, unit: '£' }, // 35%: milestone
-    { id: 'mock-9', name: 'Mock retention',  type: 'latest',      timeframe: 'yearly',  source: 'user', display_order: 8, created_at: daysAgo(400), checklist_items: null, status: 'active', goal_id: 'mock-goal-1', target: 90, unit: '%' },
+    { id: 'mock-9', name: 'Mock retention',  type: 'latest',      timeframe: 'yearly',  source: 'user', display_order: 8, created_at: daysAgo(400), checklist_items: null, status: 'active', goal_id: 'mock-goal-3', target: 90, quarter_targets: [75, 80, 85], unit: '%' },
+    { id: 'mock-10', name: 'Mock songs',    type: 'cumulative',  timeframe: 'yearly',  source: 'user', display_order: 9, created_at: daysAgo(400), checklist_items: null, status: 'active', goal_id: 'mock-goal-6', target: 12 },
   ];
 }
 

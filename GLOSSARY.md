@@ -32,6 +32,10 @@ _Avoid_: Objective, aim
 The value a metric aims for in each of its periods; for a yearly metric, by the end of the year. Quarter-end targets are interim targets for a yearly metric.
 _Avoid_: Goal
 
+**Pace**:
+The running total a yearly metric should have reached by today to be on course for its target.
+_Avoid_: Schedule, expected progress
+
 **Milestone**:
 Each 10% of a yearly metric's target, up to 100%.
 _Avoid_: Checkpoint, quarter-end target
