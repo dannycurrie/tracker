@@ -1,5 +1,7 @@
 # PRD: Metrics API
 
+> Extended by `prds/014-goals-and-metrics.md`: yearly periods, the `latest` type, and each metric's goal and targets.
+
 **Status**: Shipped 2026-10-24. Live at https://tracker-metrics-api.vercel.app
 **Date**: 2026-10-24
 **Branch**: `008-metrics-api`

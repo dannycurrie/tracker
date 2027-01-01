@@ -24,11 +24,13 @@ const TYPE_OPTIONS: { label: string; value: MetricType }[] = [
   { label: 'Pomodoro', value: 'pomodoro' },
   { label: 'Average', value: 'average' },
   { label: 'Checklist', value: 'checklist' },
+  { label: 'Latest number', value: 'latest' },
 ];
 
 const TIMEFRAME_OPTIONS: { label: string; value: MetricTimeframe }[] = [
   { label: 'Weekly', value: 'weekly' },
   { label: 'Monthly', value: 'monthly' },
+  { label: 'Yearly', value: 'yearly' },
 ];
 
 export function AddMetricScreen({ navigation }: Props) {
@@ -72,7 +74,7 @@ export function AddMetricScreen({ navigation }: Props) {
           : undefined;
       await createMetric(name.trim(), type, timeframe, 'user', trimmedItems);
       queryClient.invalidateQueries({ queryKey: ['metrics'] });
-      navigation.goBack();
+      navigation.navigate('Dashboard'); // not back to Settings, so the new metric is in view
     } catch (error) {
       logger.error('Failed to create metric. Please try again.', error, { name, type, timeframe, checklistItems });
       Alert.alert('Error', 'Could not create metric. Please try again.');
@@ -116,7 +118,7 @@ export function AddMetricScreen({ navigation }: Props) {
           {TYPE_OPTIONS.map((opt) => (
             <TouchableOpacity
               key={opt.value}
-              style={[styles.segmentBtn, type === opt.value && styles.segmentBtnActive]}
+              style={[styles.segmentBtn, styles.typeBtn, type === opt.value && styles.segmentBtnActive]}
               onPress={() => { setType(opt.value); setItemsError(''); }}
             >
               <Text style={[styles.segmentText, type === opt.value && styles.segmentTextActive]}>
@@ -145,11 +147,15 @@ export function AddMetricScreen({ navigation }: Props) {
 
         <View style={styles.typeHint}>
           <Text style={styles.typeHintText}>
-            {type === 'cumulative' && 'Tap to add 1 each time you do the activity.'}
+            {type === 'cumulative' &&
+              (timeframe === 'yearly'
+                ? 'Type an amount each time; the total for the year is shown.'
+                : 'Tap to add 1 each time you do the activity.')}
             {type === 'timed' && 'Start and stop a timer for each session; total minutes are tracked.'}
             {type === 'pomodoro' && "Start a timer and stop it when you're done. Each complete 25 minutes counts as one pomodoro."}
             {type === 'average' && 'Rate each instance 1–5; your average for the period is shown.'}
             {type === 'checklist' && 'Define items to check off each period — tracked as X/N progress.'}
+            {type === 'latest' && 'Type the current number when it changes; the most recent one is shown, even from an earlier period.'}
           </Text>
         </View>
 
@@ -234,6 +240,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f0f0',
     alignItems: 'center',
   },
+  typeBtn: { minWidth: '45%' }, // two to a row, so "Latest number" fits a narrow phone
   segmentBtnActive: { backgroundColor: '#007AFF' },
   segmentText: { fontSize: 14, fontWeight: '500', color: '#555' },
   segmentTextActive: { color: '#fff' },

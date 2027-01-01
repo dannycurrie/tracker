@@ -68,6 +68,71 @@ describe('summarisePeriods', () => {
   });
 });
 
+describe('latest metrics', () => {
+  const m = metricRow({ id: 'm', type: 'latest', created_at: '2026-01-01T00:00:00Z' });
+  // Five whole weeks, starting Mon 28 Sep, 5, 12, 19 and 26 Oct.
+  const weeks = { from: new Date('2026-09-27T23:00:00Z'), to: new Date('2026-11-02T00:00:00Z') };
+  const values = (entries: ReturnType<typeof entry>[]) =>
+    summarise(m, entries, weeks).map((p) => [p.entryCount, p.value]);
+
+  it('carries the last entry forward from before the window and across empty periods', () => {
+    expect(values([entry('m', '2026-03-02T08:00:00Z', 40), entry('m', '2026-10-14T08:00:00Z', 55)])).toEqual([
+      [0, 40],
+      [0, 40],
+      [1, 55],
+      [0, 55],
+      [0, 55],
+    ]);
+  });
+
+  it('is null until the first entry', () => {
+    expect(values([entry('m', '2026-10-14T08:00:00Z', 55)]).map(([, v]) => v)).toEqual([null, null, 55, 55, 55]);
+    expect(values([]).map(([, v]) => v)).toEqual([null, null, null, null, null]);
+  });
+
+  it('reports and carries forward zero', () => {
+    expect(values([entry('m', '2026-10-06T08:00:00Z', 9), entry('m', '2026-10-14T08:00:00Z', 0)])).toEqual([
+      [0, null],
+      [1, 9],
+      [1, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('uses a later correction in the same period, whatever order entries arrive in', () => {
+    const entries = [entry('m', '2026-10-14T08:00:00Z', 550), entry('m', '2026-10-14T08:05:00Z', 55)];
+    expect(values(entries)[2]).toEqual([2, 55]);
+    expect(values([...entries].reverse())[2]).toEqual([2, 55]);
+  });
+
+  it('gives an entry at a period boundary to the period it starts', () => {
+    expect(values([entry('m', '2026-10-11T23:00:00Z', 7)])).toEqual([[0, null], [0, null], [1, 7], [0, 7], [0, 7]]);
+  });
+});
+
+describe('yearly metrics', () => {
+  it('totals the local calendar year', () => {
+    const m = metricRow({ id: 'm', type: 'cumulative', timeframe: 'yearly', created_at: '2026-01-01T00:00:00Z' });
+    const w = { from: new Date('2026-12-30T00:00:00Z'), to: new Date('2027-01-02T00:00:00Z') };
+    const periods = summarise(
+      m,
+      [
+        entry('m', '2025-12-31T23:59:59Z', 1000),
+        entry('m', '2026-01-01T00:00:00Z', 100),
+        entry('m', '2026-07-01T08:00:00Z', 20.5),
+        entry('m', '2026-12-31T23:59:59Z', 3),
+        entry('m', '2027-01-01T00:00:00Z', 7),
+      ],
+      w
+    );
+    expect(periods).toEqual([
+      { start: '2026-01-01T00:00:00+00:00', end: '2027-01-01T00:00:00+00:00', partial: true, entryCount: 3, value: 123.5 },
+      { start: '2027-01-01T00:00:00+00:00', end: '2028-01-01T00:00:00+00:00', partial: true, entryCount: 1, value: 7 },
+    ]);
+  });
+});
+
 describe('planPeriods', () => {
   it('drops periods that end before the metric was created', () => {
     // Created Tue 20 Oct: the week of 12 Oct ended before then, the week of 19 Oct contains it.
@@ -83,20 +148,46 @@ describe('planPeriods', () => {
   });
 
   it('fetches entries over the window widened to whole periods of every metric', () => {
-    const { fetchWindow } = planPeriods(
+    const { fetches } = planPeriods(
       [metricRow({ id: 'w', timeframe: 'weekly' }), metricRow({ id: 'mo', timeframe: 'monthly' })],
       window,
       TZ
     );
-    expect(fetchWindow).toEqual({
-      from: new Date('2026-09-30T23:00:00Z'), // 1 Oct 00:00 BST
-      to: new Date('2026-11-01T00:00:00Z'), // 1 Nov 00:00 GMT
-    });
+    expect(fetches).toEqual([
+      {
+        metricIds: ['w', 'mo'],
+        latestMetricIds: [],
+        from: new Date('2026-09-30T23:00:00Z'), // 1 Oct 00:00 BST
+        to: new Date('2026-11-01T00:00:00Z'), // 1 Nov 00:00 GMT
+      },
+    ]);
   });
 
-  it('has no fetch window when no metric reports periods', () => {
-    expect(planPeriods([], window, TZ).fetchWindow).toBeNull();
-    expect(planPeriods([metricRow({ created_at: '2027-01-01T00:00:00Z' })], window, TZ).fetchWindow).toBeNull();
+  it('fetches yearly metrics separately so they do not widen the rest', () => {
+    const metrics = [
+      metricRow({ id: 'w', timeframe: 'weekly' }),
+      metricRow({ id: 'y', type: 'cumulative', timeframe: 'yearly' }),
+      metricRow({ id: 'l', type: 'latest', timeframe: 'yearly' }),
+    ];
+    const week = { from: new Date('2026-10-11T23:00:00Z'), to: new Date('2026-10-25T23:59:59Z') };
+    expect(planPeriods(metrics, week, TZ).fetches).toEqual([
+      { metricIds: ['w'], latestMetricIds: [], from: week.from, to: new Date('2026-10-26T00:00:00Z') },
+      {
+        metricIds: ['y', 'l'],
+        latestMetricIds: ['l'],
+        from: new Date('2026-01-01T00:00:00Z'),
+        to: new Date('2027-01-01T00:00:00Z'),
+      },
+    ]);
+    // Day buckets are all short, so one fetch covers them.
+    expect(planPeriods(metrics, week, TZ, 'day').fetches).toEqual([
+      { metricIds: ['w', 'y', 'l'], latestMetricIds: ['l'], from: week.from, to: new Date('2026-10-26T00:00:00Z') },
+    ]);
+  });
+
+  it('fetches nothing when no metric reports periods', () => {
+    expect(planPeriods([], window, TZ).fetches).toEqual([]);
+    expect(planPeriods([metricRow({ created_at: '2027-01-01T00:00:00Z' })], window, TZ).fetches).toEqual([]);
   });
 });
 

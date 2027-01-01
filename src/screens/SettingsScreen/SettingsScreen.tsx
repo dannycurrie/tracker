@@ -44,17 +44,25 @@ export function SettingsScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Metrics</Text>
+
+        <TouchableOpacity style={styles.btn} onPress={() => navigation.navigate('AddMetric')}>
+          <Text style={styles.btnText}>Add metric</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>Apple Health</Text>
 
         <TouchableOpacity
-          style={[styles.syncBtn, syncing && styles.syncBtnDisabled]}
+          style={[styles.btn, syncing && styles.btnDisabled]}
           onPress={handleSync}
           disabled={syncing}
         >
           {syncing ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.syncBtnText}>Sync Apple Health Metrics</Text>
+            <Text style={styles.btnText}>Sync Apple Health Metrics</Text>
           )}
         </TouchableOpacity>
 
@@ -93,14 +101,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 10,
   },
-  syncBtn: {
+  btn: {
     backgroundColor: '#007AFF',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  syncBtnDisabled: { opacity: 0.6 },
-  syncBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  btnDisabled: { opacity: 0.6 },
+  btnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   successMsg: { marginTop: 12, textAlign: 'center', color: '#34C759', fontWeight: '500' },
   errorMsg: { marginTop: 12, textAlign: 'center', color: '#FF3B30', fontWeight: '500' },
 });

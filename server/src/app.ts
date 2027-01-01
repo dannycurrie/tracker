@@ -1,10 +1,10 @@
 import express, { ErrorRequestHandler, Express } from 'express';
-import { PeriodSummary, planPeriods, summarisePeriods } from './aggregate';
+import { EntryFetch, PeriodSummary, planPeriods, summarisePeriods } from './aggregate';
 import { requireApiKey } from './auth';
 import { Config, ConfigResult } from './config';
 import { ApiError, sendError } from './errors';
 import { LogSink, requestLogger, stdoutSink } from './logging';
-import { MetricRow, MetricsStore } from './store';
+import { LogEntryRow, MetricRow, MetricsStore } from './store';
 import { parseGranularity, parseWindow } from './window';
 
 export interface AppDeps {
@@ -37,10 +37,8 @@ export function createApp({ config, makeStore, log = stdoutSink }: AppDeps): Exp
     const window = parseWindow(req.query);
     const granularity = parseGranularity(req.query);
     const metrics = await store.listMetrics({ createdBefore: window.to });
-    const { plans, fetchWindow } = planPeriods(metrics, window, timezone, granularity);
-    const entries = fetchWindow
-      ? await store.listLogEntries({ metricIds: metrics.map((m) => m.id), ...fetchWindow })
-      : [];
+    const { plans, fetches } = planPeriods(metrics, window, timezone, granularity);
+    const entries = (await Promise.all(fetches.map((fetch) => fetchEntries(store, fetch)))).flat();
 
     res.locals.periodCount = plans.reduce((n, p) => n + p.periods.length, 0);
     res.json({
@@ -69,19 +67,34 @@ export function createApp({ config, makeStore, log = stdoutSink }: AppDeps): Exp
   return app;
 }
 
+async function fetchEntries(
+  store: MetricsStore,
+  { metricIds, latestMetricIds, from, to }: EntryFetch
+): Promise<LogEntryRow[]> {
+  const [earlier, inWindow] = await Promise.all([
+    latestMetricIds.length > 0 ? store.listLastEntriesBefore({ metricIds: latestMetricIds, before: from }) : [],
+    store.listLogEntries({ metricIds, from, to }),
+  ]);
+  return [...earlier, ...inWindow];
+}
+
 const UNITS: Partial<Record<MetricRow['type'], string>> = {
   timed: 'minutes',
   pomodoro: 'pomodoros',
 };
 
 function toMetricResponse(metric: MetricRow, periods: PeriodSummary[]) {
+  const { goal } = metric;
   return {
     id: metric.id,
     name: metric.name,
     type: metric.type,
     timeframe: metric.timeframe,
     source: metric.source,
-    unit: UNITS[metric.type] ?? null,
+    unit: metric.unit || (UNITS[metric.type] ?? null),
+    goal: goal ? { id: goal.id, name: goal.name, year: goal.year, displayOrder: goal.display_order } : null,
+    target: metric.target ?? null,
+    quarterTargets: metric.quarter_targets ?? null,
     periods,
   };
 }

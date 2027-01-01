@@ -1,5 +1,5 @@
-import { computeMean } from '../../src/utils/averageCalc';
 import { stableChecklistItemId } from '../../src/utils/checklist';
+import { computePeriodValue } from '../../src/utils/periodValue';
 import { BucketSize, formatInZone, PeriodWindow, periodsOverlapping } from './periods';
 import { LogEntryRow, MetricRow } from './store';
 import { Granularity, TimeWindow } from './window';
@@ -20,32 +20,50 @@ export type PeriodSummary =
   | (BasePeriodSummary & { value: number | null })
   | (BasePeriodSummary & { value: number; total: number; items: { label: string; checked: boolean }[] });
 
+/** One query's worth of log entries. */
+export interface EntryFetch {
+  metricIds: string[];
+  /** The `latest` metrics in `metricIds`, which also need their last entry before `from`. */
+  latestMetricIds: string[];
+  from: Date;
+  to: Date;
+}
+
 /**
- * Works out which periods each metric reports, plus the single window of log
- * entries needed to compute them all (the request window widened to whole periods).
- * `fetchWindow` is null when no metric has any periods.
+ * Works out which periods each metric reports, plus the log entries needed to compute
+ * them all: the request window widened to whole periods. Yearly buckets are fetched
+ * separately, so they don't widen every other metric's window to a whole year.
  */
 export function planPeriods(
   metrics: MetricRow[],
   window: TimeWindow,
   tz: string,
   granularity: Granularity = 'period'
-): { plans: MetricPlan[]; fetchWindow: TimeWindow | null } {
-  const plans = metrics.map((metric) => ({
-    metric,
-    periods: reportedPeriods(metric, bucketSize(metric, granularity), window, tz),
-  }));
+): { plans: MetricPlan[]; fetches: EntryFetch[] } {
+  const sized = metrics.map((metric) => {
+    const size = bucketSize(metric, granularity);
+    return { size, plan: { metric, periods: reportedPeriods(metric, size, window, tz) } };
+  });
 
-  const all = plans.flatMap((p) => p.periods);
-  const fetchWindow =
-    all.length === 0
-      ? null
-      : {
-          from: new Date(Math.min(...all.map((p) => p.start.getTime()))),
-          to: new Date(Math.max(...all.map((p) => p.end.getTime()))),
-        };
+  const plans = sized.map((s) => s.plan);
+  const yearly = sized.filter((s) => s.size === 'yearly').map((s) => s.plan);
+  const shorter = sized.filter((s) => s.size !== 'yearly').map((s) => s.plan);
+  return { plans, fetches: [shorter, yearly].flatMap(planFetch) };
+}
 
-  return { plans, fetchWindow };
+function planFetch(plans: MetricPlan[]): EntryFetch[] {
+  const reporting = plans.filter((p) => p.periods.length > 0);
+  if (reporting.length === 0) return [];
+
+  const periods = reporting.flatMap((p) => p.periods);
+  return [
+    {
+      metricIds: reporting.map((p) => p.metric.id),
+      latestMetricIds: reporting.filter((p) => p.metric.type === 'latest').map((p) => p.metric.id),
+      from: new Date(Math.min(...periods.map((p) => p.start.getTime()))),
+      to: new Date(Math.max(...periods.map((p) => p.end.getTime()))),
+    },
+  ];
 }
 
 /** Each period's value is computed over the whole period, even when the window only covers part of it. */
@@ -72,11 +90,10 @@ export function summarisePeriods(
     if (plan.metric.type === 'checklist') {
       return { ...base, ...checklistState(plan.metric, period, inPeriod) };
     }
-    const values = inPeriod.map((e) => e.value);
-    return {
-      ...base,
-      value: plan.metric.type === 'average' ? computeMean(values) : values.reduce((acc, v) => acc + v, 0),
-    };
+    // A `latest` value carries forward, so it's computed from everything before the period's end.
+    const counted =
+      plan.metric.type === 'latest' ? own.filter((e) => Date.parse(e.logged_at) < period.end.getTime()) : inPeriod;
+    return { ...base, value: computePeriodValue(plan.metric.type, counted) };
   });
 }
 

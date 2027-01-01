@@ -34,6 +34,7 @@ export function entry(metricId: string, loggedAt: string, value: number, id = `$
 export function fakeStore(metrics: MetricRow[] = [], entries: LogEntryRow[] = []) {
   const calls: { createdBefore: Date }[] = [];
   const entryCalls: { metricIds: string[]; from: Date; to: Date }[] = [];
+  const lastEntryCalls: { metricIds: string[]; before: Date }[] = [];
   const store: MetricsStore = {
     async listMetrics(options) {
       calls.push(options);
@@ -46,8 +47,17 @@ export function fakeStore(metrics: MetricRow[] = [], entries: LogEntryRow[] = []
         return options.metricIds.includes(e.metric_id) && t >= options.from.getTime() && t < options.to.getTime();
       });
     },
+    async listLastEntriesBefore(options) {
+      lastEntryCalls.push(options);
+      return options.metricIds.flatMap((id) =>
+        entries
+          .filter((e) => e.metric_id === id && Date.parse(e.logged_at) < options.before.getTime())
+          .sort((a, b) => Date.parse(a.logged_at) - Date.parse(b.logged_at))
+          .slice(-1)
+      );
+    },
   };
-  return { store, calls, entryCalls };
+  return { store, calls, entryCalls, lastEntryCalls };
 }
 
 export function buildApp({

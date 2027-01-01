@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   View,
-  FlatList,
+  SectionList,
   TouchableOpacity,
   Text,
   ActivityIndicator,
@@ -12,14 +12,17 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../index';
 import { useMetrics } from '../../hooks/useMetrics';
+import { useGoals } from '../../hooks/useGoals';
 import { MetricCard } from '../../components/MetricCard/MetricCard';
 import { OfflineBanner } from '../../components/OfflineBanner/OfflineBanner';
 import { Metric } from '../../types';
+import { GoalSection, groupByGoal } from '../../utils/goalSections';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
 export function DashboardScreen({ navigation }: Props) {
   const { metrics, isLoading } = useMetrics();
+  const goals = useGoals();
 
   const renderItem = ({ item }: { item: Metric }) => (
     <TouchableOpacity
@@ -34,6 +37,13 @@ export function DashboardScreen({ navigation }: Props) {
     </TouchableOpacity>
   );
 
+  const renderSectionHeader = ({ section }: { section: GoalSection }) =>
+    section.title === null ? null : (
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {section.title}
+      </Text>
+    );
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
@@ -41,20 +51,12 @@ export function DashboardScreen({ navigation }: Props) {
 
       <View style={styles.header}>
         <Text style={styles.title}>My Metrics</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => navigation.navigate('Settings')}
-          >
-            <Text style={styles.iconBtnText}>⚙</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.addBtn}
-            onPress={() => navigation.navigate('AddMetric')}
-          >
-            <Text style={styles.addBtnText}>+ Add</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => navigation.navigate('Settings')}
+        >
+          <Text style={styles.iconBtnText}>⚙</Text>
+        </TouchableOpacity>
       </View>
 
       {isLoading ? (
@@ -63,16 +65,21 @@ export function DashboardScreen({ navigation }: Props) {
         <View style={styles.emptyState}>
           <Text style={styles.emptyTitle}>No metrics yet</Text>
           <Text style={styles.emptySubtitle}>
-            Track your first habit — tap + Add to get started.
+            Track your first habit — tap ⚙ for Settings, then Add metric.
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={metrics}
+        <SectionList
+          sections={groupByGoal(metrics, goals)}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          stickySectionHeadersEnabled={false}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         />
       )}
     </SafeAreaView>
@@ -92,18 +99,20 @@ const styles = StyleSheet.create({
     borderBottomColor: '#ddd',
   },
   title: { fontSize: 22, fontWeight: '700', color: '#111' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { padding: 6 },
   iconBtnText: { fontSize: 20, color: '#555' },
-  addBtn: {
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  addBtnText: { color: '#fff', fontWeight: '600', fontSize: 14 },
   loader: { flex: 1 },
   list: { paddingVertical: 8 },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#888',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginHorizontal: 16,
+    marginTop: 14,
+    marginBottom: 4,
+  },
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   emptyTitle: { fontSize: 18, fontWeight: '600', color: '#555', marginBottom: 8 },
   emptySubtitle: { fontSize: 14, color: '#888', textAlign: 'center', lineHeight: 20 },

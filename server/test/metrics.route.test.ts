@@ -2,6 +2,8 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { auth, buildApp, entry, fakeStore, metricRow, API_KEY } from './helpers';
 
+// What a metric without a goal or targets returns for the fields added in 014.
+const NO_GOAL = { goal: null, target: null, quarterTargets: null };
 const WINDOW = '/v1/metrics?from=2026-10-01T00:00:00Z&to=2026-10-24T00:00:00Z';
 
 describe('auth', () => {
@@ -88,11 +90,11 @@ describe('response', () => {
       timezone: 'Europe/London',
       granularity: 'period',
       metrics: [
-        { id: 'a', name: 'Reading', type: 'timed', timeframe: 'weekly', source: 'user', unit: 'minutes', periods: expect.any(Array) },
-        { id: 'b', name: 'Steps', type: 'cumulative', timeframe: 'monthly', source: 'apple_health', unit: null, periods: expect.any(Array) },
-        { id: 'c', name: 'Mood', type: 'average', timeframe: 'weekly', source: 'user', unit: null, periods: expect.any(Array) },
-        { id: 'd', name: 'Routine', type: 'checklist', timeframe: 'weekly', source: 'user', unit: null, periods: expect.any(Array) },
-        { id: 'e', name: 'Deep work', type: 'pomodoro', timeframe: 'weekly', source: 'user', unit: 'pomodoros', periods: expect.any(Array) },
+        { id: 'a', name: 'Reading', type: 'timed', timeframe: 'weekly', source: 'user', unit: 'minutes', ...NO_GOAL, periods: expect.any(Array) },
+        { id: 'b', name: 'Steps', type: 'cumulative', timeframe: 'monthly', source: 'apple_health', unit: null, ...NO_GOAL, periods: expect.any(Array) },
+        { id: 'c', name: 'Mood', type: 'average', timeframe: 'weekly', source: 'user', unit: null, ...NO_GOAL, periods: expect.any(Array) },
+        { id: 'd', name: 'Routine', type: 'checklist', timeframe: 'weekly', source: 'user', unit: null, ...NO_GOAL, periods: expect.any(Array) },
+        { id: 'e', name: 'Deep work', type: 'pomodoro', timeframe: 'weekly', source: 'user', unit: 'pomodoros', ...NO_GOAL, periods: expect.any(Array) },
       ],
     });
     expect(calls).toEqual([{ createdBefore: new Date('2026-10-24T00:00:00Z') }]);
@@ -130,6 +132,69 @@ describe('response', () => {
     expect(logs[0].periodCount).toBe(2);
   });
 
+  it('returns the goal without its why, the targets and the stored unit', async () => {
+    const goal = { id: 'g', name: 'Build a moon base', year: 2026, display_order: 2, why: 'PRIVATE REASON' };
+    const { store } = fakeStore([
+      metricRow({
+        id: 'a',
+        name: 'Moon fund',
+        type: 'cumulative',
+        timeframe: 'yearly',
+        goal_id: 'g',
+        goal,
+        target: 1000,
+        quarter_targets: [100, 300, 600],
+        unit: '£',
+      }),
+      metricRow({ id: 'b', type: 'timed', unit: 'laps' }),
+      metricRow({ id: 'c', type: 'timed', unit: null, goal: null, target: null, quarter_targets: null }),
+    ]);
+    const res = await request(buildApp({ store }).app).get(WINDOW).set(auth);
+
+    const [a, b, c] = res.body.metrics;
+    expect(a).toEqual({
+      id: 'a',
+      name: 'Moon fund',
+      type: 'cumulative',
+      timeframe: 'yearly',
+      source: 'user',
+      unit: '£',
+      goal: { id: 'g', name: 'Build a moon base', year: 2026, displayOrder: 2 },
+      target: 1000,
+      quarterTargets: [100, 300, 600],
+      periods: expect.any(Array),
+    });
+    expect(b.unit).toBe('laps');
+    expect(c).toMatchObject({ unit: 'minutes', ...NO_GOAL });
+    expect(res.text).not.toContain('why');
+    expect(res.text).not.toContain('PRIVATE REASON');
+  });
+
+  it.each([
+    ['period', [[0, 30]]],
+    ['day', [[0, 30], [0, 30]]],
+  ])('carries a latest value in from before the window (granularity=%s)', async (granularity, expected) => {
+    const { store, lastEntryCalls } = fakeStore(
+      [metricRow({ id: 'l', type: 'latest' }), metricRow({ id: 't', type: 'timed' })],
+      [entry('l', '2026-06-01T08:00:00Z', 20), entry('l', '2026-07-01T08:00:00Z', 30), entry('t', '2026-07-01T08:00:00Z', 5)]
+    );
+    const res = await request(buildApp({ store }).app)
+      .get(`/v1/metrics?from=2026-10-12T00:00:00%2B01:00&to=2026-10-14T00:00:00%2B01:00&granularity=${granularity}`)
+      .set(auth);
+
+    const [latest, timed] = res.body.metrics;
+    const pairs = (m: { periods: { entryCount: number; value: number }[] }) => m.periods.map((p) => [p.entryCount, p.value]);
+    expect(pairs(latest)).toEqual(expected);
+    expect(pairs(timed)).toEqual(expected.map(() => [0, 0]));
+    expect(lastEntryCalls).toEqual([{ metricIds: ['l'], before: new Date('2026-10-11T23:00:00Z') }]);
+  });
+
+  it('does not look for earlier entries without latest metrics', async () => {
+    const { store, lastEntryCalls } = fakeStore([metricRow({ timeframe: 'yearly' }), metricRow({ id: 'b' })]);
+    await request(buildApp({ store }).app).get(WINDOW).set(auth);
+    expect(lastEntryCalls).toEqual([]);
+  });
+
   it('does not fetch entries when no metric has periods', async () => {
     const { store, entryCalls } = fakeStore([metricRow({ created_at: '2027-01-01T00:00:00Z' })]);
     const res = await request(buildApp({ store }).app).get(WINDOW).set(auth);
@@ -158,6 +223,7 @@ describe('errors', () => {
         throw new Error('connection refused to db.internal:5432');
       },
       listLogEntries: async () => [],
+      listLastEntriesBefore: async () => [],
     };
     const res = await request(buildApp({ store }).app).get(WINDOW).set(auth);
 

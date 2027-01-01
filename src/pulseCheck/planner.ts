@@ -1,5 +1,6 @@
 import { LogEntry, Metric } from '../types';
 import { rules } from './rules';
+import { hasMilestones } from './rules/milestone';
 import { NudgeProposal, NudgeState, PlannedNudge, RuleDefinition } from './types';
 import { nextWording } from './wordings';
 
@@ -8,7 +9,10 @@ export const PLAN_DAYS = 7;
 
 export interface PlanInput {
   metrics: Metric[];
-  /** Entries for the current week and at least the six complete weeks before it. */
+  /**
+   * For weekly metrics, entries for the current week and at least the six complete weeks before it.
+   * For yearly ones, entries for the current year.
+   */
   entries: LogEntry[];
   state: NudgeState;
   /** Days and weeks are in the device's timezone, like the rest of the app. */
@@ -21,10 +25,10 @@ interface Candidate {
   metricName: string;
 }
 
+/** Whether any rule could ever apply to the metric. */
 export function canBeNudged(metric: Metric): boolean {
-  return (
-    metric.nudges_enabled === true && metric.status !== 'inactive' && metric.timeframe === 'weekly'
-  );
+  if (metric.nudges_enabled !== true || metric.status === 'inactive') return false;
+  return metric.timeframe === 'weekly' || hasMilestones(metric);
 }
 
 /**
@@ -39,9 +43,10 @@ export function planNudges({ metrics, entries, state, now }: PlanInput): Planned
 
   for (const at of slots) {
     const audible = eligible.filter((m) => !isSilenced(m.id, state, at));
-    const candidates = proposeAll(audible, entries, sent, at, at === slots[0]);
-    const chosen = choose(candidates, [...sent, ...plan], at);
-    if (chosen) plan.push(withWording(chosen, [...sent, ...plan]));
+    const earlier = [...sent, ...plan];
+    const candidates = proposeAll(audible, entries, earlier, at, at === slots[0]);
+    const chosen = choose(candidates, earlier, at);
+    if (chosen) plan.push(withWording(chosen, earlier));
   }
   return plan;
 }
@@ -67,23 +72,24 @@ function upcomingSlots(now: Date, sent: PlannedNudge[]): Date[] {
 function proposeAll(
   metrics: Metric[],
   entries: LogEntry[],
-  sent: PlannedNudge[],
+  earlier: PlannedNudge[],
   at: Date,
   isNextSlot: boolean
 ): Candidate[] {
   return rules.flatMap((definition) =>
     metrics.flatMap((metric) => {
+      if (metric.timeframe !== definition.timeframe) return [];
       const facts = definition.evaluate({
         metric,
         entries: entries.filter((e) => e.metric_id === metric.id),
         at,
         isNextSlot,
-        sent: sent.filter((n) => n.metricId === metric.id),
+        earlier: earlier.filter((n) => n.metricId === metric.id),
       });
       if (!facts) return [];
       const proposal: Candidate['proposal'] = {
         metricId: metric.id,
-        goalId: null,
+        goalId: metric.goal_id ?? null,
         rule: definition.rule,
         facts,
         actions: definition.actions,
@@ -110,7 +116,11 @@ function withWording(chosen: Candidate, earlier: PlannedNudge[]): PlannedNudge {
     definition.wordings.length,
     earlier.filter((n) => n.rule === definition.rule)
   );
-  return { ...proposal, message: definition.wordings[wording](metricName), wording };
+  return {
+    ...proposal,
+    message: definition.wordings[wording](metricName, proposal.facts),
+    wording,
+  };
 }
 
 function isSameDay(a: Date, b: Date): boolean {

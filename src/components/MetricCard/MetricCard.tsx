@@ -1,25 +1,34 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { Metric } from '../../types';
+import { Metric, MetricTimeframe } from '../../types';
 import { usePeriodValue } from '../../hooks/usePeriodValue';
 import { usePreviousPeriodValue } from '../../hooks/usePreviousPeriodValue';
 import { useChecklistState } from '../../hooks/useChecklistState';
 import { TimerControl } from '../TimerControl/TimerControl';
 import { AverageInput } from '../AverageInput/AverageInput';
+import { AmountInput } from '../AmountInput/AmountInput';
 import { insertLogEntry } from '../../services/logEntries';
 import { formatPeriodLabel } from '../../utils/periods';
-import { formatPomodoros } from '../../utils/pomodoro';
+import { formatValue } from '../../utils/formatValue';
 import * as Crypto from 'expo-crypto';
 
 interface MetricCardProps {
   metric: Metric;
 }
 
+const PREVIOUS_PERIOD: Record<MetricTimeframe, string> = {
+  weekly: 'last week',
+  monthly: 'last month',
+  yearly: 'last year',
+};
+
 export function MetricCard({ metric }: MetricCardProps) {
   const { value, isLoading } = usePeriodValue(metric);
   const { value: prevValue } = usePreviousPeriodValue(metric);
   const checklistState = useChecklistState(metric);
   const [isPending, setIsPending] = useState(false);
+  const takesAmount =
+    metric.type === 'latest' || (metric.type === 'cumulative' && metric.timeframe === 'yearly');
 
   const handleIncrement = async () => {
     if (isPending) return;
@@ -37,11 +46,8 @@ export function MetricCard({ metric }: MetricCardProps) {
 
   const prevLabel = (() => {
     if (prevValue === null) return null;
-    const ref = metric.timeframe === 'weekly' ? 'last week' : 'last month';
-    if (metric.type === 'timed') return `${prevValue} min ${ref}`;
-    if (metric.type === 'pomodoro') return `${formatPomodoros(prevValue)} ${ref}`;
-    if (metric.type === 'average') return `Avg ${prevValue.toFixed(1)} ${ref}`;
-    return `${prevValue.toFixed(0)} ${ref}`;
+    const text = `${formatValue(metric, prevValue)} ${PREVIOUS_PERIOD[metric.timeframe]}`;
+    return metric.type === 'average' ? `Avg ${text}` : text;
   })();
 
   const displayValue = (() => {
@@ -49,12 +55,7 @@ export function MetricCard({ metric }: MetricCardProps) {
       return checklistState.isLoading ? '…' : `${checklistState.checkedCount}/${checklistState.totalCount}`;
     }
     if (isLoading) return '…';
-    if (metric.type === 'pomodoro') return formatPomodoros(value ?? 0);
-    if (value === null) return metric.type === 'average' ? '—' : '0';
-    if (metric.type === 'timed') return `${value} min`;
-    if (metric.type === 'average') return value.toFixed(1);
-    if (metric.type === 'cumulative') return value.toFixed(0);
-    return String(value);
+    return formatValue(metric, value);
   })();
 
   return (
@@ -70,7 +71,7 @@ export function MetricCard({ metric }: MetricCardProps) {
         <Text style={styles.prevValue}>{prevLabel}</Text>
       )}
 
-      {metric.type === 'cumulative' && (
+      {metric.type === 'cumulative' && !takesAmount && (
         <TouchableOpacity
           style={[styles.incrementBtn, isPending && styles.incrementBtnPending]}
           onPress={handleIncrement}
@@ -87,6 +88,8 @@ export function MetricCard({ metric }: MetricCardProps) {
       {(metric.type === 'timed' || metric.type === 'pomodoro') && <TimerControl metric={metric} />}
 
       {metric.type === 'average' && <AverageInput metric={metric} />}
+
+      {takesAmount && <AmountInput metric={metric} />}
     </View>
   );
 }

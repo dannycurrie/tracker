@@ -3,11 +3,13 @@ import { isLocalMode } from '../config/mode';
 import { applyAnswer, applyEntryLogged, NudgeAnswer } from '../pulseCheck/answers';
 import { markRecorded, unrecordedRows } from '../pulseCheck/history';
 import { canBeNudged, planNudges } from '../pulseCheck/planner';
+import { withoutExpired } from '../pulseCheck/retention';
 import { loadNudgeState, saveNudgeState } from '../pulseCheck/state';
 import { FollowUp, NudgeState } from '../pulseCheck/types';
 import { weekWindow } from '../pulseCheck/weeks';
 import { useOfflineQueue } from '../store/offlineQueue';
 import { LogEntry, Metric, MetricType } from '../types';
+import { getPeriodWindow, PeriodWindow } from '../utils/periods';
 import { EntryChange } from './entryEvents';
 import { fetchPeriodLogEntries } from './logEntries';
 import { logger } from './logger';
@@ -23,7 +25,6 @@ import {
 
 const DEBOUNCE_MS = 300;
 const COMPLETE_WEEKS_NEEDED = 6;
-const KEEP_SENT_MS = 60 * 86_400_000;
 
 let debounce: ReturnType<typeof setTimeout> | null = null;
 let latestRun = 0;
@@ -92,7 +93,7 @@ async function recalculate(): Promise<void> {
     if (run !== latestRun) return;
     const now = new Date();
     const current = loadNudgeState();
-    const state = withoutPendingNudges(current, now);
+    const state = withoutExpired(withoutPendingNudges(current, now), now);
     if (!permitted) {
       // Nothing gets delivered, so nothing pending may later count as sent.
       saveNudgeState({ ...state, followUps: state.followUps.filter((f) => !isPending(f, now)) });
@@ -136,15 +137,9 @@ function hasPending(state: NudgeState, now: Date): boolean {
   return [...state.nudges, ...state.followUps].some((item) => isPending(item, now));
 }
 
-/** Drops the nudges about to be replanned, and anything very old. */
+/** Drops the nudges about to be replanned. */
 function withoutPendingNudges(state: NudgeState, now: Date): NudgeState {
-  const oldest = new Date(now.getTime() - KEEP_SENT_MS);
-  const isRecent = (item: { sendAt: string }) => new Date(item.sendAt) >= oldest;
-  return {
-    ...state,
-    nudges: state.nudges.filter((n) => !isPending(n, now) && isRecent(n)),
-    followUps: state.followUps.filter(isRecent),
-  };
+  return { ...state, nudges: state.nudges.filter((n) => !isPending(n, now)) };
 }
 
 // The connection can fail while the device still counts as online. The two
@@ -160,11 +155,15 @@ async function fetchMetrics(): Promise<Metric[]> {
   }
 }
 
-/** The metric's entries for this week and the complete weeks before it, including unsynced ones. */
+/** The entries its rules look at: this year's, or this week's and the complete weeks before it. */
+function entriesWindow(metric: Metric, now: Date): PeriodWindow {
+  if (metric.timeframe === 'yearly') return getPeriodWindow('yearly', now);
+  return { start: weekWindow(now, COMPLETE_WEEKS_NEEDED).start, end: weekWindow(now).end };
+}
+
+/** The entries the planner needs for the metric, including unsynced ones. */
 async function fetchRecentEntries(metric: Metric): Promise<LogEntry[]> {
-  const now = new Date();
-  const { start } = weekWindow(now, COMPLETE_WEEKS_NEEDED);
-  const { end } = weekWindow(now);
+  const { start, end } = entriesWindow(metric, new Date());
 
   let entries: LogEntry[];
   try {

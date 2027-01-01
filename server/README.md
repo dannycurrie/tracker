@@ -24,7 +24,7 @@ In a query string, write a `+` offset as `%2B`. An unencoded `+` decodes to a sp
 
 Every metric created before `to`, in `display_order`. Each metric has a `periods[]` array: every period of the metric's own timeframe that overlaps the window, oldest first.
 
-- **Weekly** periods run Monday 00:00 to Monday 00:00 and **monthly** periods run from the 1st to the 1st, both in `USER_TZ`. `start` and `end` are given in that timezone with its offset.
+- **Weekly** periods run Monday 00:00 to Monday 00:00, **monthly** periods run from the 1st to the 1st and **yearly** periods run from 1 January to 1 January, all in `USER_TZ`. `start` and `end` are given in that timezone with its offset.
 - A period that the window cuts off is still computed over the **whole** period, so it matches the app, and it's flagged `partial: true`.
 - Periods that ended before the metric was created are left out.
 - `entryCount` is the number of log entries in the period.
@@ -36,16 +36,45 @@ Every metric created before `to`, in `display_order`. Each metric has a `periods
 | `average` | Mean to 1 decimal place, or `null` if there are no entries | |
 | `checklist` | Number of checked items | `total`, `items: [{ label, checked }]` |
 | `pomodoro` | Sum of complete pomodoros (0 if there are none); `unit: "pomodoros"` | |
+| `latest` | The most recent entry before the period ends, however old, or `null` if nothing had been logged by then. Can be 0. | |
+
+A `latest` value carries forward into periods with no entries, so a period can have a value with an `entryCount` of 0.
+
+Each metric also has these fields, which are `null` when not set:
+
+| Field | Meaning |
+|---|---|
+| `unit` | The metric's own unit, such as `£` or `%`. Without one, it's the default for the type shown above. |
+| `goal` | `{ id, name, year, displayOrder }`: the goal the metric belongs to |
+| `target` | The target for one period of the metric's own timeframe, at either granularity. For a yearly metric, it's the target for the end of the year. |
+| `quarterTargets` | Three running totals, for the ends of March, June and September. `target` is the fourth. |
+
+```json
+{
+  "id": "…",
+  "name": "Moon fund",
+  "type": "cumulative",
+  "timeframe": "yearly",
+  "source": "user",
+  "unit": "£",
+  "goal": { "id": "…", "name": "Build a moon base", "year": 2026, "displayOrder": 1 },
+  "target": 1000,
+  "quarterTargets": [100, 300, 600],
+  "periods": [
+    { "start": "2026-01-01T00:00:00+00:00", "end": "2027-01-01T00:00:00+00:00", "partial": true, "entryCount": 7, "value": 420 }
+  ]
+}
+```
 
 ### Granularity
 
 `granularity` is optional and is echoed in the response's top-level `granularity` field.
 
 - `period` (the default): each metric is bucketed by its own timeframe, as above.
-- `day`: `cumulative`, `timed`, `average` and `pomodoro` metrics get one bucket per calendar day in `USER_TZ`, from local midnight to the next local midnight. The clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25. Buckets have the same shape and rules as periods.
+- `day`: `cumulative`, `timed`, `average`, `pomodoro` and `latest` metrics get one bucket per calendar day in `USER_TZ`, from local midnight to the next local midnight. The clocks-forward Sunday is 23 hours and the clocks-back Sunday is 25. Buckets have the same shape and rules as periods.
 - **Checklists ignore it** and always use their own timeframe, because ticks are keyed to the period start.
 
-Over a whole week, day buckets add up to the weekly bucket for sums. For averages, weight each day's mean by its `entryCount`.
+Over a whole week, day buckets add up to the weekly bucket for sums. For averages, weight each day's mean by its `entryCount`. For `latest`, the last day's value is the week's.
 
 ### Errors
 
@@ -86,7 +115,7 @@ npm test           # Vitest: periods (incl. parity with the app), aggregation, r
 npm run typecheck
 ```
 
-The server imports `averageCalc`, `checklist` and the shared types from the app's `src/`, so the two stay in step. `src/periods.ts` reimplements the app's period logic in a timezone-aware way, and a test checks the two give the same results.
+The server imports `periodValue`, `checklist` and the shared types from the app's `src/`, so the two stay in step. `src/periods.ts` reimplements the app's period logic in a timezone-aware way, and a test checks the two give the same results.
 
 ## Deployment
 
